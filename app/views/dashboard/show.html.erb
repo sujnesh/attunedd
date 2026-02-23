@@ -7,30 +7,136 @@
     <h1 class="text-2xl font-bold">Today's Workout</h1>
   </div>
 
-  <!-- Readiness Card (placeholder for M2) -->
-  <div class="rounded-2xl border border-gray-800 bg-gray-900 p-4">
-    <div class="flex items-center justify-between">
-      <div>
-        <p class="text-sm font-medium text-gray-400">Recovery</p>
-        <p class="text-lg font-semibold text-gray-500">Connect WHOOP</p>
+  <!-- Recovery Card -->
+  <% if @whoop_connected && @latest_cycle %>
+    <% color = @latest_cycle.recovery_color %>
+    <div class="rounded-2xl border <%= recovery_border_class(color) %> bg-gray-900 p-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <p class="text-sm font-medium text-gray-400">Recovery</p>
+          <p class="text-2xl font-bold <%= recovery_text_class(color) %>"><%= @latest_cycle.recovery_score %>%</p>
+        </div>
+        <div class="flex h-14 w-14 items-center justify-center rounded-full <%= recovery_bg_class(color) %>">
+          <span class="text-lg font-bold <%= recovery_text_class(color) %>"><%= @latest_cycle.recovery_score %></span>
+        </div>
       </div>
-      <div class="flex h-12 w-12 items-center justify-center rounded-full bg-gray-800">
-        <span class="text-lg text-gray-500">--</span>
+      <div class="mt-3 grid grid-cols-3 gap-3">
+        <div>
+          <p class="text-xs text-gray-500">HRV</p>
+          <p class="text-sm font-semibold"><%= @latest_cycle.hrv_rmssd_ms ? "#{@latest_cycle.hrv_rmssd_ms.round} ms" : "--" %></p>
+        </div>
+        <div>
+          <p class="text-xs text-gray-500">RHR</p>
+          <p class="text-sm font-semibold"><%= @latest_cycle.resting_hr ? "#{@latest_cycle.resting_hr} bpm" : "--" %></p>
+        </div>
+        <div>
+          <p class="text-xs text-gray-500">Sleep</p>
+          <p class="text-sm font-semibold"><%= @latest_sleep&.sleep_performance_pct ? "#{@latest_sleep.sleep_performance_pct.round}%" : "--" %></p>
+        </div>
       </div>
+      <% if @whoop_connection&.last_synced_at %>
+        <p class="mt-2 text-xs text-gray-600">Synced <%= time_ago_in_words(@whoop_connection.last_synced_at) %> ago</p>
+      <% end %>
     </div>
-    <p class="mt-2 text-xs text-gray-600">Connect your WHOOP to see recovery data</p>
-  </div>
+  <% elsif @whoop_connected %>
+    <div class="rounded-2xl border border-gray-800 bg-gray-900 p-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <p class="text-sm font-medium text-gray-400">Recovery</p>
+          <p class="text-lg font-semibold text-gray-500">Syncing...</p>
+        </div>
+        <div class="flex h-12 w-12 items-center justify-center rounded-full bg-gray-800">
+          <svg class="h-5 w-5 animate-spin text-gray-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+          </svg>
+        </div>
+      </div>
+      <p class="mt-2 text-xs text-gray-600">Your WHOOP data is being synced. Check back soon.</p>
+    </div>
+  <% else %>
+    <div class="rounded-2xl border border-gray-800 bg-gray-900 p-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <p class="text-sm font-medium text-gray-400">Recovery</p>
+          <p class="text-lg font-semibold text-gray-500">Not connected</p>
+        </div>
+        <div class="flex h-12 w-12 items-center justify-center rounded-full bg-gray-800">
+          <span class="text-lg text-gray-500">--</span>
+        </div>
+      </div>
+      <p class="mt-2 text-xs text-gray-600">
+        <%= link_to "Connect your WHOOP", settings_path, class: "text-green-400 hover:text-green-300" %> to see recovery data
+      </p>
+    </div>
+  <% end %>
+
+  <!-- Coaching Mode & Compliance -->
+  <% if @coaching_mode %>
+    <div class="flex items-center gap-3">
+      <% mode_classes = case @coaching_mode
+                        when "push" then "bg-green-500/20 text-green-400"
+                        when "maintain" then "bg-blue-500/20 text-blue-400"
+                        when "fatigue_management" then "bg-amber-500/20 text-amber-400"
+                        end %>
+      <span class="rounded-lg px-3 py-1 text-xs font-medium <%= mode_classes %>">
+        <%= @coaching_mode.titleize %>
+      </span>
+      <% if @compliance_ratio && @compliance_ratio > 0 %>
+        <span class="text-xs text-gray-400">Compliance: <%= (@compliance_ratio * 100).round %>%</span>
+      <% end %>
+    </div>
+  <% end %>
+
+  <!-- Override Escalation Warning -->
+  <% if @override_warning %>
+    <div class="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3">
+      <p class="text-sm font-medium text-amber-400">Frequent rest overrides detected. Consider taking a full rest day to recover.</p>
+    </div>
+  <% end %>
 
   <!-- Today's Session -->
-  <% if @today_session.rest_day? %>
+  <% if @is_rest || @today_session.rest_day? %>
     <div class="rounded-2xl border border-gray-800 bg-gray-900 p-6 text-center">
       <div class="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-blue-500/20">
         <svg xmlns="http://www.w3.org/2000/svg" class="h-7 w-7 text-blue-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
           <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
         </svg>
       </div>
-      <h2 class="text-xl font-bold">Rest Day</h2>
-      <p class="mt-1 text-sm text-gray-400">Recovery is just as important as training. Take it easy today.</p>
+      <h2 class="text-xl font-bold"><%= @recommendation.session_type.titleize.gsub("_", " ") %></h2>
+      <% if @rest_reason %>
+        <p class="mt-1 text-sm text-gray-400"><%= @rest_reason %></p>
+      <% else %>
+        <p class="mt-1 text-sm text-gray-400">Recovery is just as important as training. Take it easy today.</p>
+      <% end %>
+
+      <!-- Structured rest activities -->
+      <% @recommendation.session_json["blocks"]&.each do |block| %>
+        <div class="mt-4 text-left">
+          <% block["exercises"]&.each do |ex| %>
+            <div class="mt-2 rounded-xl bg-gray-800 p-3">
+              <div class="flex items-center justify-between">
+                <p class="font-medium text-white"><%= ex["name"] %></p>
+                <% if ex["duration_minutes"] %>
+                  <span class="text-sm text-gray-400"><%= ex["duration_minutes"] %> min</span>
+                <% end %>
+              </div>
+              <% if ex["notes"] %>
+                <p class="mt-1 text-xs text-gray-500"><%= ex["notes"] %></p>
+              <% end %>
+            </div>
+          <% end %>
+        </div>
+      <% end %>
+
+      <!-- Override & Train button -->
+      <% unless @today_session.active_workout_log %>
+        <div class="mt-4">
+          <%= button_to "Override & Train", override_rest_workout_logs_path, method: :post,
+              class: "w-full rounded-xl border border-amber-500/30 bg-gray-800 py-3 font-medium text-amber-400 hover:bg-gray-700",
+              data: { turbo_confirm: "You are overriding a recommended rest day. Volume and intensity will be reduced. Continue?" } %>
+        </div>
+      <% end %>
     </div>
   <% else %>
     <div class="rounded-2xl border border-gray-800 bg-gray-900 p-4">
@@ -43,6 +149,30 @@
           <%= @today_session.session_type.titleize %>
         </span>
       </div>
+
+      <!-- Workout Action -->
+      <% if @active_workout_log %>
+        <div class="mb-4">
+          <%= link_to workout_log_path(@active_workout_log), class: "flex items-center justify-center gap-2 rounded-xl bg-yellow-600 py-3 font-semibold text-white hover:bg-yellow-500 active:bg-yellow-700" do %>
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            Continue Workout
+          <% end %>
+        </div>
+      <% elsif @completed_workout_log %>
+        <div class="mb-4 rounded-xl border border-green-500/30 bg-green-500/10 p-3 text-center">
+          <p class="font-semibold text-green-400">Workout Completed!</p>
+          <p class="mt-0.5 text-xs text-gray-400">
+            <%= link_to "View details", workout_log_path(@completed_workout_log), class: "text-green-400 underline hover:text-green-300" %>
+          </p>
+        </div>
+      <% elsif !@today_session.rest_day? %>
+        <div class="mb-4">
+          <%= button_to "Start Workout", workout_logs_path(planned_session_id: @today_session.id), method: :post, class: "w-full rounded-xl bg-green-600 py-3 font-semibold text-white hover:bg-green-500 active:bg-green-700" %>
+        </div>
+      <% end %>
 
       <% @today_session.session_json["blocks"]&.each do |block| %>
         <div class="mb-4 last:mb-0">
