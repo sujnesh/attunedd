@@ -75,13 +75,18 @@ class SessionControllerService
       exercise_index: exercise_index
     )
 
+    # Auto-populate muscle_group and movement_pattern from catalog
+    populate_muscle_data(set_log, exercise_name)
+
     # Recalibrate allowed_stress on first set of each exercise (now we have real weights)
     recalibrate_if_needed(workout_log, exercise_name, set_log)
 
     # Update running total
     workout_log.update!(actual_stress: workout_log.cumulative_stress)
 
-    feedback = generate_feedback(workout_log, rpe)
+    # Check fatigue detection (takes priority over stress feedback)
+    fatigue_feedback = detect_fatigue(workout_log, exercise_name, set_log)
+    feedback = fatigue_feedback || generate_feedback(workout_log, rpe)
 
     { set_log: set_log, feedback: feedback }
   end
@@ -103,6 +108,54 @@ class SessionControllerService
   end
 
   private
+
+  def populate_muscle_data(set_log, exercise_name)
+    entry = ExerciseCatalog.lookup(exercise_name)
+    return unless entry
+
+    set_log.update_columns(muscle_group: entry.primary_muscle, movement_pattern: entry.movement_pattern)
+  end
+
+  def detect_fatigue(workout_log, exercise_name, current_set_log)
+    # Need at least 2 completed sets (including current) to detect fatigue
+    recent_sets = workout_log.exercise_set_logs
+      .where(exercise_name: exercise_name)
+      .order(set_number: :desc)
+      .limit(2)
+      .to_a
+
+    return nil if recent_sets.size < 2
+
+    # Look up planned exercise spec
+    planned_spec = find_planned_exercise(exercise_name)
+    return nil unless planned_spec
+
+    planned_rpe = planned_spec["rpe_target"].to_f
+    planned_rpe = 7.0 if planned_rpe.zero?
+    planned_mid_reps = midpoint_reps(planned_spec["rep_range"])
+
+    # Check if both recent sets show fatigue: RPE >= planned + 1 AND reps < planned midpoint
+    both_fatigued = recent_sets.all? do |set|
+      set.rpe >= (planned_rpe + 1) && set.reps < planned_mid_reps
+    end
+
+    return nil unless both_fatigued
+
+    { type: :caution, message: "Fatigue detected. Consider reducing weight or skipping remaining sets.", suggestions: ["Reduce weight by 10-15%", "Skip remaining sets for this exercise"] }
+  end
+
+  def find_planned_exercise(exercise_name)
+    session_json = @planned_session.session_json
+    return nil unless session_json["blocks"]
+
+    session_json["blocks"].each do |block|
+      block["exercises"]&.each do |ex|
+        return ex if ex["name"] == exercise_name
+      end
+    end
+
+    nil
+  end
 
   def recalibrate_if_needed(workout_log, exercise_name, set_log)
     # Only recalibrate on first set per exercise

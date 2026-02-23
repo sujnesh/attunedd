@@ -28,5 +28,7 @@ Rails.application.routes.draw do
     resources :sets, only: [:create], controller: "workout_log_sets"
   end
 
+  resources :exercise_swaps, only: [:index]
+
   get "up" => "rails/health#show", as: :rails_health_check
 end

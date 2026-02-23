@@ -188,4 +188,66 @@ RSpec.describe SessionControllerService do
       expect(result[:set_log]).to be_persisted
     end
   end
+
+  describe "muscle_group auto-population" do
+    let(:workout_log) { subject.start_workout }
+
+    it "populates muscle_group from ExerciseCatalog for known exercises" do
+      result = subject.log_set(workout_log, exercise_name: "Barbell Bench Press", set_number: 1, weight: 135, reps: 8, rpe: 7)
+
+      set_log = result[:set_log]
+      set_log.reload
+      expect(set_log.muscle_group).to eq("chest")
+      expect(set_log.movement_pattern).to eq("horizontal_push")
+    end
+
+    it "populates muscle_group for bodyweight exercises" do
+      result = subject.log_set(workout_log, exercise_name: "Pull-ups", set_number: 1, weight: nil, reps: 10, rpe: 7)
+
+      set_log = result[:set_log]
+      set_log.reload
+      expect(set_log.muscle_group).to eq("back")
+      expect(set_log.movement_pattern).to eq("vertical_pull")
+    end
+
+    it "leaves muscle_group nil for unknown exercises" do
+      result = subject.log_set(workout_log, exercise_name: "Unknown Exercise", set_number: 1, weight: 50, reps: 10, rpe: 7)
+
+      set_log = result[:set_log]
+      expect(set_log.muscle_group).to be_nil
+    end
+  end
+
+  describe "fatigue detection" do
+    let(:workout_log) { subject.start_workout }
+
+    it "triggers caution on 2 consecutive degraded sets" do
+      # Bench Press in the factory session has RPE target 7.5, rep_range 8-10 (midpoint 9)
+      # Degraded: RPE >= 8.5 AND reps < 9
+      subject.log_set(workout_log, exercise_name: "Bench Press", set_number: 1, weight: 135, reps: 6, rpe: 9.0)
+      result = subject.log_set(workout_log, exercise_name: "Bench Press", set_number: 2, weight: 135, reps: 5, rpe: 9.5)
+
+      expect(result[:feedback][:type]).to eq(:caution)
+      expect(result[:feedback][:message]).to include("Fatigue detected")
+    end
+
+    it "does not trigger on a single bad set" do
+      # First set is fine
+      subject.log_set(workout_log, exercise_name: "Bench Press", set_number: 1, weight: 135, reps: 10, rpe: 7.0)
+      # Second set is bad
+      result = subject.log_set(workout_log, exercise_name: "Bench Press", set_number: 2, weight: 135, reps: 5, rpe: 9.5)
+
+      # Should not be fatigue since first set was fine
+      if result[:feedback][:type] == :caution
+        expect(result[:feedback][:message]).not_to include("Fatigue detected")
+      end
+    end
+
+    it "does not trigger when RPE is within range" do
+      subject.log_set(workout_log, exercise_name: "Bench Press", set_number: 1, weight: 135, reps: 8, rpe: 7.5)
+      result = subject.log_set(workout_log, exercise_name: "Bench Press", set_number: 2, weight: 135, reps: 8, rpe: 7.5)
+
+      expect(result[:feedback][:message]).not_to include("Fatigue detected")
+    end
+  end
 end
