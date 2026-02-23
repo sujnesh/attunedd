@@ -1,0 +1,31 @@
+module LLM
+  class Client
+    MODEL = "gpt-4o-mini"
+
+    def initialize(api_key: ENV.fetch("OPENAI_API_KEY"))
+      @client = OpenAI::Client.new(access_token: api_key)
+    end
+
+    def structured_completion(system_prompt:, user_prompt:, response_format:)
+      response = @client.chat(
+        parameters: {
+          model: MODEL,
+          messages: [
+            { role: "system", content: system_prompt },
+            { role: "user", content: user_prompt }
+          ],
+          temperature: 0.1,
+          max_tokens: 2000,
+          response_format: response_format
+        }
+      )
+
+      content = response.dig("choices", 0, "message", "content")
+      raise LLM::ParseError, "Empty response from LLM" if content.blank?
+
+      JSON.parse(content)
+    rescue JSON::ParserError => e
+      raise LLM::ParseError, "Invalid JSON from LLM: #{e.message}"
+    end
+  end
+end

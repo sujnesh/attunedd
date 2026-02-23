@@ -343,7 +343,8 @@ class RecommendationEngine
   def targets
     @targets ||= WeeklyTargets.for(
       training_type: @prefs&.training_type,
-      primary_goal: @prefs&.primary_goal
+      primary_goal: @prefs&.primary_goal,
+      overrides: @plan&.custom_weekly_targets
     )
   end
 

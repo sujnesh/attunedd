@@ -134,4 +134,16 @@ module ExerciseCatalog
   def self.heavy_neural?(name)
     HEAVY_NEURAL_NAMES.include?(name)
   end
+
+  def self.lookup_for_user(name, user)
+    lookup(name) ||
+      EXERCISES.find { |e| e.name.downcase == name.downcase } ||
+      user&.custom_exercises&.find_by("LOWER(name) = ?", name.downcase)&.to_catalog_entry
+  end
+
+  def self.all_for_user(user)
+    all = EXERCISES.dup
+    all += user.custom_exercises.map(&:to_catalog_entry) if user
+    all
+  end
 end

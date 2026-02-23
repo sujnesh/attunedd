@@ -136,6 +136,61 @@ RSpec.describe ExerciseCatalog do
     end
   end
 
+  describe ".lookup_for_user" do
+    let(:user) { create(:user) }
+
+    it "finds standard catalog exercises" do
+      entry = ExerciseCatalog.lookup_for_user("Barbell Bench Press", user)
+      expect(entry).not_to be_nil
+      expect(entry.name).to eq("Barbell Bench Press")
+    end
+
+    it "finds exercises case-insensitively" do
+      entry = ExerciseCatalog.lookup_for_user("barbell bench press", user)
+      expect(entry).not_to be_nil
+      expect(entry.name).to eq("Barbell Bench Press")
+    end
+
+    it "finds custom exercises for the user" do
+      create(:custom_exercise, user: user, name: "Zercher Squat", primary_muscle: "quads", movement_pattern: "squat")
+      entry = ExerciseCatalog.lookup_for_user("Zercher Squat", user)
+      expect(entry).not_to be_nil
+      expect(entry.name).to eq("Zercher Squat")
+      expect(entry.primary_muscle).to eq("quads")
+    end
+
+    it "returns nil for unknown exercises" do
+      entry = ExerciseCatalog.lookup_for_user("Nonexistent Exercise", user)
+      expect(entry).to be_nil
+    end
+
+    it "works with nil user" do
+      entry = ExerciseCatalog.lookup_for_user("Barbell Bench Press", nil)
+      expect(entry).not_to be_nil
+    end
+  end
+
+  describe ".all_for_user" do
+    let(:user) { create(:user) }
+
+    it "includes all standard exercises" do
+      all = ExerciseCatalog.all_for_user(user)
+      expect(all.size).to be >= ExerciseCatalog::EXERCISES.size
+    end
+
+    it "includes custom exercises for the user" do
+      create(:custom_exercise, user: user, name: "My Custom Move", primary_muscle: "chest", movement_pattern: "horizontal_push")
+      all = ExerciseCatalog.all_for_user(user)
+      names = all.map(&:name)
+      expect(names).to include("My Custom Move")
+    end
+
+    it "works with nil user" do
+      all = ExerciseCatalog.all_for_user(nil)
+      expect(all.size).to eq(ExerciseCatalog::EXERCISES.size)
+    end
+  end
+
   describe ".heavy_neural?" do
     it "returns true for heavy compound lifts" do
       expect(ExerciseCatalog.heavy_neural?("Barbell Back Squat")).to be true

@@ -21,7 +21,10 @@ module WeeklyTargets
     ["hybrid", "endurance"] => { "chest" => 4, "back" => 6, "quads" => 4, "hamstrings" => 4, "glutes" => 4, "front_delts" => 4, "side_delts" => 4, "rear_delts" => 4, "biceps" => 4, "triceps" => 4, "calves" => 4 },
   }.freeze
 
-  def self.for(training_type:, primary_goal:)
-    TARGETS[[training_type.to_s, primary_goal.to_s]] || {}
+  def self.for(training_type:, primary_goal:, overrides: nil)
+    base = TARGETS[[training_type.to_s, primary_goal.to_s]] || {}
+    return base unless overrides.is_a?(Hash)
+
+    base.merge(overrides)
   end
 end
