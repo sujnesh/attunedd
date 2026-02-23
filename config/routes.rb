@@ -7,9 +7,26 @@ Rails.application.routes.draw do
 
   root "landing#show"
 
-  resource :onboarding, only: [:new, :create], controller: "onboarding"
+  resource :onboarding, only: [:new, :create, :update], controller: "onboarding"
   resource :plan, only: [:show]
   resource :settings, only: [:show]
+
+  # WHOOP OAuth
+  get "auth/whoop", to: "whoop_oauth#start", as: :whoop_auth
+  get "auth/whoop/callback", to: "whoop_oauth#callback", as: :whoop_callback
+  delete "auth/whoop", to: "whoop_oauth#disconnect", as: :whoop_disconnect
+  post "auth/whoop/sync", to: "whoop_oauth#sync_now", as: :whoop_sync
+
+  resources :workout_logs, only: [:create, :show] do
+    collection do
+      post :override_rest
+    end
+    member do
+      patch :complete
+      patch :abandon
+    end
+    resources :sets, only: [:create], controller: "workout_log_sets"
+  end
 
   get "up" => "rails/health#show", as: :rails_health_check
 end
