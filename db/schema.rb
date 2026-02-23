@@ -10,9 +10,22 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_02_23_110002) do
+ActiveRecord::Schema[8.1].define(version: 2026_02_23_174738) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
+
+  create_table "custom_exercises", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "equipment_type", default: "other"
+    t.string "movement_pattern", null: false
+    t.string "name", null: false
+    t.string "neural_load", default: "low"
+    t.string "primary_muscle", null: false
+    t.datetime "updated_at", null: false
+    t.bigint "user_id", null: false
+    t.index ["user_id", "name"], name: "index_custom_exercises_on_user_id_and_name", unique: true
+    t.index ["user_id"], name: "index_custom_exercises_on_user_id"
+  end
 
   create_table "exercise_set_logs", force: :cascade do |t|
     t.string "block_name"
@@ -60,6 +73,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_23_110002) do
   create_table "plans", force: :cascade do |t|
     t.boolean "active", default: true
     t.datetime "created_at", null: false
+    t.jsonb "custom_weekly_targets"
     t.string "name"
     t.jsonb "plan_json"
     t.date "starts_on"
@@ -76,6 +90,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_23_110002) do
     t.datetime "remember_created_at"
     t.datetime "reset_password_sent_at"
     t.string "reset_password_token"
+    t.integer "training_mode", default: 0, null: false
     t.datetime "updated_at", null: false
     t.index ["email"], name: "index_users_on_email", unique: true
     t.index ["reset_password_token"], name: "index_users_on_reset_password_token", unique: true
@@ -160,9 +175,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_23_110002) do
     t.string "coaching_mode"
     t.datetime "completed_at"
     t.datetime "created_at", null: false
+    t.integer "override_count_snapshot"
     t.boolean "override_flag", default: false, null: false
-    t.bigint "planned_session_id", null: false
+    t.bigint "planned_session_id"
     t.float "planned_stress"
+    t.jsonb "policy_caps", default: {}
+    t.jsonb "policy_reasons", default: []
+    t.integer "projected_adaptation_score"
+    t.string "risk_band"
     t.datetime "started_at", null: false
     t.integer "status", default: 0, null: false
     t.datetime "updated_at", null: false
@@ -187,6 +207,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_23_110002) do
     t.index ["user_id"], name: "index_workout_preferences_on_user_id"
   end
 
+  add_foreign_key "custom_exercises", "users"
   add_foreign_key "exercise_set_logs", "workout_logs"
   add_foreign_key "plan_adjustments", "plans"
   add_foreign_key "planned_sessions", "plans"
