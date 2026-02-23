@@ -10,9 +10,41 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_02_23_081112) do
+ActiveRecord::Schema[8.1].define(version: 2026_02_23_110002) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
+
+  create_table "exercise_set_logs", force: :cascade do |t|
+    t.string "block_name"
+    t.datetime "created_at", null: false
+    t.integer "exercise_index"
+    t.string "exercise_name", null: false
+    t.string "movement_pattern"
+    t.string "muscle_group"
+    t.integer "reps"
+    t.float "rpe"
+    t.integer "set_number", null: false
+    t.float "stress_units", default: 0.0
+    t.datetime "updated_at", null: false
+    t.float "weight"
+    t.bigint "workout_log_id", null: false
+    t.index ["muscle_group"], name: "index_exercise_set_logs_on_muscle_group"
+    t.index ["workout_log_id", "exercise_name", "set_number"], name: "idx_set_logs_on_workout_exercise_set"
+    t.index ["workout_log_id"], name: "index_exercise_set_logs_on_workout_log_id"
+  end
+
+  create_table "plan_adjustments", force: :cascade do |t|
+    t.integer "adjustment_type", null: false
+    t.datetime "applied_at"
+    t.datetime "created_at", null: false
+    t.jsonb "details_json", default: {}
+    t.bigint "plan_id", null: false
+    t.jsonb "previous_plan_json"
+    t.datetime "updated_at", null: false
+    t.date "week_of", null: false
+    t.index ["plan_id", "week_of"], name: "index_plan_adjustments_on_plan_id_and_week_of"
+    t.index ["plan_id"], name: "index_plan_adjustments_on_plan_id"
+  end
 
   create_table "planned_sessions", force: :cascade do |t|
     t.datetime "created_at", null: false
@@ -49,6 +81,98 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_23_081112) do
     t.index ["reset_password_token"], name: "index_users_on_reset_password_token", unique: true
   end
 
+  create_table "whoop_connections", force: :cascade do |t|
+    t.text "access_token_ciphertext"
+    t.datetime "access_token_expires_at"
+    t.datetime "created_at", null: false
+    t.datetime "last_synced_at"
+    t.text "refresh_token_ciphertext"
+    t.string "scopes"
+    t.integer "status", default: 0, null: false
+    t.datetime "updated_at", null: false
+    t.bigint "user_id", null: false
+    t.string "whoop_user_id"
+    t.index ["user_id"], name: "index_whoop_connections_on_user_id", unique: true
+  end
+
+  create_table "whoop_cycles", force: :cascade do |t|
+    t.integer "avg_hr"
+    t.datetime "created_at", null: false
+    t.datetime "end_at"
+    t.decimal "hrv_rmssd_ms"
+    t.decimal "kilojoule"
+    t.integer "max_hr"
+    t.jsonb "raw_json"
+    t.integer "recovery_score"
+    t.string "recovery_score_state"
+    t.integer "resting_hr"
+    t.decimal "skin_temp_c"
+    t.decimal "spo2_pct"
+    t.datetime "start_at"
+    t.decimal "strain"
+    t.datetime "updated_at", null: false
+    t.bigint "user_id", null: false
+    t.string "whoop_id"
+    t.index ["user_id", "whoop_id"], name: "index_whoop_cycles_on_user_id_and_whoop_id", unique: true
+    t.index ["user_id"], name: "index_whoop_cycles_on_user_id"
+  end
+
+  create_table "whoop_sleeps", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.datetime "end_at"
+    t.boolean "is_nap"
+    t.jsonb "raw_json"
+    t.decimal "respiratory_rate"
+    t.decimal "sleep_consistency_pct"
+    t.decimal "sleep_efficiency_pct"
+    t.decimal "sleep_performance_pct"
+    t.datetime "start_at"
+    t.datetime "updated_at", null: false
+    t.bigint "user_id", null: false
+    t.string "whoop_id"
+    t.index ["user_id", "whoop_id"], name: "index_whoop_sleeps_on_user_id_and_whoop_id", unique: true
+    t.index ["user_id"], name: "index_whoop_sleeps_on_user_id"
+  end
+
+  create_table "whoop_workouts", force: :cascade do |t|
+    t.integer "avg_hr"
+    t.datetime "created_at", null: false
+    t.decimal "distance_m"
+    t.datetime "end_at"
+    t.decimal "kilojoule"
+    t.integer "max_hr"
+    t.jsonb "raw_json"
+    t.string "sport_name"
+    t.datetime "start_at"
+    t.decimal "strain"
+    t.datetime "updated_at", null: false
+    t.bigint "user_id", null: false
+    t.string "whoop_id"
+    t.jsonb "zone_durations"
+    t.index ["user_id", "whoop_id"], name: "index_whoop_workouts_on_user_id_and_whoop_id", unique: true
+    t.index ["user_id"], name: "index_whoop_workouts_on_user_id"
+  end
+
+  create_table "workout_logs", force: :cascade do |t|
+    t.float "actual_stress", default: 0.0
+    t.float "allowed_stress"
+    t.float "capacity_score"
+    t.string "coaching_mode"
+    t.datetime "completed_at"
+    t.datetime "created_at", null: false
+    t.boolean "override_flag", default: false, null: false
+    t.bigint "planned_session_id", null: false
+    t.float "planned_stress"
+    t.datetime "started_at", null: false
+    t.integer "status", default: 0, null: false
+    t.datetime "updated_at", null: false
+    t.bigint "user_id", null: false
+    t.index ["planned_session_id"], name: "index_workout_logs_on_planned_session_id"
+    t.index ["user_id", "planned_session_id"], name: "index_workout_logs_on_user_id_and_planned_session_id"
+    t.index ["user_id", "status"], name: "index_workout_logs_on_user_id_and_status"
+    t.index ["user_id"], name: "index_workout_logs_on_user_id"
+  end
+
   create_table "workout_preferences", force: :cascade do |t|
     t.text "constraints"
     t.datetime "created_at", null: false
@@ -63,7 +187,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_23_081112) do
     t.index ["user_id"], name: "index_workout_preferences_on_user_id"
   end
 
+  add_foreign_key "exercise_set_logs", "workout_logs"
+  add_foreign_key "plan_adjustments", "plans"
   add_foreign_key "planned_sessions", "plans"
   add_foreign_key "plans", "users"
+  add_foreign_key "whoop_connections", "users"
+  add_foreign_key "whoop_cycles", "users"
+  add_foreign_key "whoop_sleeps", "users"
+  add_foreign_key "whoop_workouts", "users"
+  add_foreign_key "workout_logs", "planned_sessions"
+  add_foreign_key "workout_logs", "users"
   add_foreign_key "workout_preferences", "users"
 end
