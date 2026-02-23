@@ -46,6 +46,16 @@ gem "devise"
 # Background jobs
 gem "sidekiq"
 
+# Encryption
+gem "lockbox"
+
+# HTTP client
+gem "faraday"
+gem "faraday-retry"
+
+# LLM
+gem "ruby-openai"
+
 group :development, :test do
   # See https://guides.rubyonrails.org/debugging_rails_applications.html#debugging-with-the-debug-gem
   gem "debug", platforms: %i[ mri windows ], require: "debug/prelude"
@@ -62,6 +72,7 @@ group :development, :test do
   # Testing
   gem "rspec-rails"
   gem "factory_bot_rails"
+  gem "webmock"
 
   # Environment variables
   gem "dotenv-rails"
