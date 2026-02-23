@@ -1,0 +1,120 @@
+<% content_for(:title, "Get Started - WHOOP Coach") %>
+
+<div class="py-6">
+  <div class="mb-8 text-center">
+    <h1 class="text-2xl font-bold">Set Up Your Training</h1>
+    <p class="mt-2 text-sm text-gray-400">Tell us about your goals and we'll generate your plan</p>
+  </div>
+
+  <%= form_with(model: @preference, url: onboarding_path, class: "space-y-6") do |f| %>
+    <% if @preference.errors.any? %>
+      <div class="rounded-xl bg-red-500/10 border border-red-500/20 p-4">
+        <ul class="text-sm text-red-400 space-y-1">
+          <% @preference.errors.full_messages.each do |msg| %>
+            <li><%= msg %></li>
+          <% end %>
+        </ul>
+      </div>
+    <% end %>
+
+    <!-- Training Type -->
+    <div>
+      <label class="mb-2 block text-sm font-medium text-gray-300">Training Type</label>
+      <div class="grid grid-cols-3 gap-2">
+        <% WorkoutPreference.training_types.keys.each do |type| %>
+          <label class="relative cursor-pointer">
+            <%= f.radio_button :training_type, type, class: "peer sr-only" %>
+            <div class="rounded-xl border border-gray-700 bg-gray-900 p-3 text-center text-sm font-medium transition peer-checked:border-green-500 peer-checked:bg-green-500/10 peer-checked:text-green-400 hover:border-gray-600">
+              <%= type.titleize %>
+            </div>
+          </label>
+        <% end %>
+      </div>
+    </div>
+
+    <!-- Primary Goal -->
+    <div>
+      <label class="mb-2 block text-sm font-medium text-gray-300">Primary Goal</label>
+      <div class="grid grid-cols-2 gap-2">
+        <% WorkoutPreference.primary_goals.keys.each do |goal| %>
+          <label class="relative cursor-pointer">
+            <%= f.radio_button :primary_goal, goal, class: "peer sr-only" %>
+            <div class="rounded-xl border border-gray-700 bg-gray-900 p-3 text-center text-sm font-medium transition peer-checked:border-green-500 peer-checked:bg-green-500/10 peer-checked:text-green-400 hover:border-gray-600">
+              <%= goal.titleize %>
+            </div>
+          </label>
+        <% end %>
+      </div>
+    </div>
+
+    <!-- Days Per Week -->
+    <div>
+      <label class="mb-2 block text-sm font-medium text-gray-300">Days Per Week</label>
+      <div class="grid grid-cols-4 gap-2">
+        <% (3..6).each do |n| %>
+          <label class="relative cursor-pointer">
+            <%= f.radio_button :days_per_week, n, class: "peer sr-only" %>
+            <div class="rounded-xl border border-gray-700 bg-gray-900 p-3 text-center text-sm font-medium transition peer-checked:border-green-500 peer-checked:bg-green-500/10 peer-checked:text-green-400 hover:border-gray-600">
+              <%= n %>
+            </div>
+          </label>
+        <% end %>
+      </div>
+    </div>
+
+    <!-- Session Length -->
+    <div>
+      <label class="mb-2 block text-sm font-medium text-gray-300">Session Length (minutes)</label>
+      <div class="grid grid-cols-4 gap-2">
+        <% [30, 45, 60, 90].each do |m| %>
+          <label class="relative cursor-pointer">
+            <%= f.radio_button :session_minutes, m, class: "peer sr-only" %>
+            <div class="rounded-xl border border-gray-700 bg-gray-900 p-3 text-center text-sm font-medium transition peer-checked:border-green-500 peer-checked:bg-green-500/10 peer-checked:text-green-400 hover:border-gray-600">
+              <%= m %>
+            </div>
+          </label>
+        <% end %>
+      </div>
+    </div>
+
+    <!-- Experience Level -->
+    <div>
+      <label class="mb-2 block text-sm font-medium text-gray-300">Experience Level</label>
+      <div class="grid grid-cols-3 gap-2">
+        <% WorkoutPreference.experience_levels.keys.each do |level| %>
+          <label class="relative cursor-pointer">
+            <%= f.radio_button :experience_level, level, class: "peer sr-only" %>
+            <div class="rounded-xl border border-gray-700 bg-gray-900 p-3 text-center text-sm font-medium transition peer-checked:border-green-500 peer-checked:bg-green-500/10 peer-checked:text-green-400 hover:border-gray-600">
+              <%= level.titleize %>
+            </div>
+          </label>
+        <% end %>
+      </div>
+    </div>
+
+    <!-- Equipment -->
+    <div>
+      <label class="mb-2 block text-sm font-medium text-gray-300">Equipment Available</label>
+      <div class="grid grid-cols-3 gap-2">
+        <% WorkoutPreference.equipment.keys.each do |equip| %>
+          <label class="relative cursor-pointer">
+            <%= f.radio_button :equipment, equip, class: "peer sr-only" %>
+            <div class="rounded-xl border border-gray-700 bg-gray-900 p-3 text-center text-sm font-medium transition peer-checked:border-green-500 peer-checked:bg-green-500/10 peer-checked:text-green-400 hover:border-gray-600">
+              <%= equip == "gym" ? "Full Gym" : equip.titleize %>
+            </div>
+          </label>
+        <% end %>
+      </div>
+    </div>
+
+    <!-- Constraints -->
+    <div>
+      <label for="workout_preference_constraints" class="mb-2 block text-sm font-medium text-gray-300">Any Constraints?</label>
+      <%= f.text_area :constraints, placeholder: "e.g., bad knees, no overhead pressing...", rows: 3,
+        class: "w-full rounded-xl border border-gray-700 bg-gray-900 px-4 py-3 text-sm text-white placeholder-gray-500 focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500" %>
+    </div>
+
+    <!-- Submit -->
+    <%= f.submit "Generate My Plan", class: "w-full cursor-pointer rounded-xl bg-green-500 px-4 py-3 text-center font-semibold text-gray-950 transition hover:bg-green-400" %>
+  <% end %>
+</div>

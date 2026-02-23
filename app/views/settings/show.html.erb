@@ -1,0 +1,73 @@
+<% content_for(:title, "Settings - WHOOP Coach") %>
+
+<div class="space-y-6">
+  <h1 class="text-2xl font-bold">Settings</h1>
+
+  <!-- WHOOP Connection (placeholder for M2) -->
+  <div class="rounded-2xl border border-gray-800 bg-gray-900 p-4">
+    <div class="flex items-center justify-between">
+      <div>
+        <h2 class="font-semibold">WHOOP Connection</h2>
+        <p class="text-sm text-gray-400">Not connected</p>
+      </div>
+      <span class="rounded-lg bg-gray-800 px-3 py-1.5 text-xs font-medium text-gray-500">Coming Soon</span>
+    </div>
+  </div>
+
+  <!-- Workout Preferences -->
+  <% if @preference %>
+    <div class="rounded-2xl border border-gray-800 bg-gray-900 p-4">
+      <h2 class="mb-4 font-semibold">Workout Preferences</h2>
+      <div class="space-y-3">
+        <div class="flex justify-between text-sm">
+          <span class="text-gray-400">Training Type</span>
+          <span><%= @preference.training_type.titleize %></span>
+        </div>
+        <div class="flex justify-between text-sm">
+          <span class="text-gray-400">Days Per Week</span>
+          <span><%= @preference.days_per_week %></span>
+        </div>
+        <div class="flex justify-between text-sm">
+          <span class="text-gray-400">Session Length</span>
+          <span><%= @preference.session_minutes %> min</span>
+        </div>
+        <div class="flex justify-between text-sm">
+          <span class="text-gray-400">Experience</span>
+          <span><%= @preference.experience_level.titleize %></span>
+        </div>
+        <div class="flex justify-between text-sm">
+          <span class="text-gray-400">Equipment</span>
+          <span><%= @preference.equipment == "gym" ? "Full Gym" : @preference.equipment.titleize %></span>
+        </div>
+        <div class="flex justify-between text-sm">
+          <span class="text-gray-400">Primary Goal</span>
+          <span><%= @preference.primary_goal.titleize %></span>
+        </div>
+        <% if @preference.constraints.present? %>
+          <div class="flex justify-between text-sm">
+            <span class="text-gray-400">Constraints</span>
+            <span class="max-w-48 text-right"><%= @preference.constraints %></span>
+          </div>
+        <% end %>
+      </div>
+
+      <div class="mt-4">
+        <%= link_to "Update Preferences", new_onboarding_path, class: "block w-full rounded-xl border border-gray-700 px-4 py-2.5 text-center text-sm font-medium transition hover:border-gray-500" %>
+      </div>
+    </div>
+  <% end %>
+
+  <!-- Account -->
+  <div class="rounded-2xl border border-gray-800 bg-gray-900 p-4">
+    <h2 class="mb-4 font-semibold">Account</h2>
+    <div class="space-y-3">
+      <div class="flex justify-between text-sm">
+        <span class="text-gray-400">Email</span>
+        <span><%= current_user.email %></span>
+      </div>
+    </div>
+    <div class="mt-4">
+      <%= button_to "Sign Out", destroy_user_session_path, method: :delete, class: "w-full cursor-pointer rounded-xl border border-red-500/30 px-4 py-2.5 text-center text-sm font-medium text-red-400 transition hover:bg-red-500/10" %>
+    </div>
+  </div>
+</div>

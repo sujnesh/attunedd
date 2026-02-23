@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html class="h-full bg-gray-950">
+  <head>
+    <title><%= content_for(:title) || "WHOOP Coach" %></title>
+    <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="application-name" content="WHOOP Coach">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#030712">
+    <%= csrf_meta_tags %>
+    <%= csp_meta_tag %>
+
+    <%= yield :head %>
+
+    <link rel="icon" href="/icon.png" type="image/png">
+    <link rel="icon" href="/icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/icon.png">
+
+    <%= stylesheet_link_tag :app, "data-turbo-track": "reload" %>
+    <%= javascript_include_tag "application", "data-turbo-track": "reload", type: "module" %>
+  </head>
+
+  <body class="h-full text-white antialiased">
+    <% if notice.present? %>
+      <div class="fixed top-0 left-0 right-0 z-50 bg-green-600 px-4 py-3 text-center text-sm font-medium" data-controller="flash" data-flash-target="message">
+        <%= notice %>
+      </div>
+    <% end %>
+    <% if alert.present? %>
+      <div class="fixed top-0 left-0 right-0 z-50 bg-red-600 px-4 py-3 text-center text-sm font-medium" data-controller="flash" data-flash-target="message">
+        <%= alert %>
+      </div>
+    <% end %>
+
+    <% if user_signed_in? && current_user.onboarded? %>
+      <div class="mx-auto flex min-h-full max-w-lg flex-col pb-20">
+        <main class="flex-1 px-4 pt-4">
+          <%= yield %>
+        </main>
+
+        <!-- Bottom Navigation -->
+        <nav class="fixed bottom-0 left-0 right-0 border-t border-gray-800 bg-gray-950/95 backdrop-blur-sm safe-bottom">
+          <div class="mx-auto flex max-w-lg items-center justify-around py-2">
+            <%= link_to authenticated_root_path, class: "flex flex-col items-center gap-1 px-3 py-1 #{request.path == '/' ? 'text-green-400' : 'text-gray-400'}" do %>
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+              </svg>
+              <span class="text-xs">Today</span>
+            <% end %>
+
+            <%= link_to plan_path, class: "flex flex-col items-center gap-1 px-3 py-1 #{request.path == '/plan' ? 'text-green-400' : 'text-gray-400'}" do %>
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+              </svg>
+              <span class="text-xs">Plan</span>
+            <% end %>
+
+            <%= link_to settings_path, class: "flex flex-col items-center gap-1 px-3 py-1 #{request.path == '/settings' ? 'text-green-400' : 'text-gray-400'}" do %>
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.066 2.573c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.573 1.066c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.066-2.573c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+              </svg>
+              <span class="text-xs">Settings</span>
+            <% end %>
+          </div>
+        </nav>
+      </div>
+    <% else %>
+      <div class="mx-auto flex min-h-full max-w-lg flex-col">
+        <main class="flex-1 px-4 pt-4">
+          <%= yield %>
+        </main>
+      </div>
+    <% end %>
+  </body>
+</html>
