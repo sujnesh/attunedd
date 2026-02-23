@@ -25,5 +25,14 @@ FactoryBot.define do
       override_flag { true }
       coaching_mode { "fatigue_management" }
     end
+
+    trait :free_form do
+      planned_session { nil }
+      coaching_mode { nil }
+      projected_adaptation_score { 85 }
+      risk_band { "optimal" }
+      policy_reasons { [] }
+      policy_caps { {} }
+    end
   end
 end

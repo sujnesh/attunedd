@@ -1,0 +1,9 @@
+<%= turbo_stream.replace "custom_exercise_errors" do %>
+  <div id="custom_exercise_errors">
+    <div class="rounded-lg bg-teal-400/10 border border-teal-400/20 p-2 mb-2">
+      <p class="text-[12px] text-teal-300 font-medium">
+        "<%= @custom_exercise.name %>" created! Select it above to start logging.
+      </p>
+    </div>
+  </div>
+<% end %>

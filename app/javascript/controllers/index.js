@@ -6,3 +6,9 @@ import { application } from "./application"
 
 import HelloController from "./hello_controller"
 application.register("hello", HelloController)
+
+import SetFormController from "./set_form_controller"
+application.register("set-form", SetFormController)
+
+import ExerciseSearchController from "./exercise_search_controller"
+application.register("exercise-search", ExerciseSearchController)

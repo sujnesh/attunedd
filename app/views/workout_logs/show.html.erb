@@ -1,102 +1,137 @@
-<% content_for(:title, "Workout - WHOOP Coach") %>
+<% content_for(:title, "Workout - Attunedd") %>
 
 <div class="space-y-4">
   <!-- Header -->
   <div class="flex items-center justify-between">
     <div>
-      <p class="text-sm text-gray-400"><%= @workout_log.started_at.strftime("%A, %B %-d") %></p>
-      <h1 class="text-2xl font-bold"><%= @workout_log.planned_session.session_type.titleize %></h1>
+      <p class="text-[11px] font-bold uppercase tracking-[0.15em] text-neutral-500"><%= @workout_log.started_at.strftime("%A, %B %-d") %></p>
+      <h1 class="mt-1 text-2xl font-extrabold tracking-tight">
+        <% if @free_form %>
+          Free Workout
+        <% else %>
+          <%= @workout_log.planned_session.session_type.titleize %>
+        <% end %>
+      </h1>
     </div>
     <div class="flex items-center gap-2">
       <% if @workout_log.coaching_mode.present? %>
-        <% mode_classes = case @workout_log.coaching_mode
-                          when "push" then "bg-green-500/20 text-green-400"
-                          when "maintain" then "bg-blue-500/20 text-blue-400"
-                          when "fatigue_management" then "bg-amber-500/20 text-amber-400"
-                          end %>
-        <span class="rounded-lg px-2 py-1 text-xs font-medium <%= mode_classes %>">
-          <%= @workout_log.coaching_mode.titleize %>
+        <span class="rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wide <%= coaching_mode_classes(@workout_log.coaching_mode) %>">
+          <%= coaching_mode_label(@workout_log.coaching_mode) %>
         </span>
       <% end %>
       <% if @workout_log.capacity_score && @workout_log.capacity_score != 1.0 %>
-        <% cap_color = if @workout_log.capacity_score >= 1.0
-                         "bg-green-500/20 text-green-400"
-                       elsif @workout_log.capacity_score >= 0.8
-                         "bg-yellow-500/20 text-yellow-400"
-                       else
-                         "bg-red-500/20 text-red-400"
-                       end %>
-        <span class="rounded-lg px-2 py-1 text-xs font-medium <%= cap_color %>">
-          Capacity <%= (@workout_log.capacity_score * 100).round %>%
+        <% cap_classes = capacity_color_classes(@workout_log.capacity_score) %>
+        <% cap_text = cap_classes.split(" ").last %>
+        <span class="rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wide bg-neutral-800/60 <%= cap_text %>">
+          <%= (@workout_log.capacity_score * 100).round %>%
         </span>
       <% end %>
     </div>
   </div>
 
-  <!-- Stress Bar -->
-  <%= render "workout_logs/stress_bar", workout_log: @workout_log %>
+  <% if @workout_log.projected_adaptation_score %>
+    <%= render "workout_logs/coach_score", workout_log: @workout_log %>
+  <% end %>
 
-  <!-- Feedback -->
-  <%= render "workout_logs/feedback", feedback: @feedback %>
+  <% if @free_form %>
+    <!-- Free-Form Workout Mode -->
 
-  <!-- Exercise Blocks -->
-  <% @session_json["blocks"]&.each_with_index do |block, block_idx| %>
-    <div class="space-y-3">
-      <h3 class="text-xs font-semibold uppercase tracking-wider text-gray-500"><%= block["name"] %></h3>
+    <!-- Stress Bar -->
+    <%= render "workout_logs/stress_bar", workout_log: @workout_log %>
 
-      <% block["exercises"]&.each_with_index do |ex, ex_idx| %>
-        <div class="rounded-2xl border border-gray-800 bg-gray-900 p-4">
-          <div class="flex items-center justify-between">
-            <p class="font-medium text-white"><%= ex["name"] %></p>
-            <% if ex["sets"] %>
-              <span class="text-sm text-gray-400"><%= ex["sets"] %> &times; <%= ex["rep_range"] %></span>
-            <% elsif ex["duration_minutes"] %>
-              <span class="text-sm text-gray-400"><%= ex["duration_minutes"] %> min</span>
-            <% end %>
-          </div>
+    <!-- Feedback -->
+    <%= render "workout_logs/feedback", feedback: @feedback %>
 
-          <% if ex["rpe_target"] %>
-            <p class="mt-1 text-xs text-gray-500">Target RPE <%= ex["rpe_target"] %></p>
-          <% end %>
-
-          <!-- Logged sets -->
-          <div id="sets_for_<%= ex["name"].parameterize %>" class="mt-2 space-y-1">
-            <% @exercise_set_logs.select { |s| s.exercise_name == ex["name"] }.each do |set_log| %>
-              <%= render "workout_logs/set_row", set_log: set_log %>
-            <% end %>
-          </div>
-
-          <!-- Set form -->
-          <% if @workout_log.in_progress? %>
-            <% logged_sets = @exercise_set_logs.select { |s| s.exercise_name == ex["name"] } %>
-            <% next_set = logged_sets.length + 1 %>
-            <% last_weight = logged_sets.last&.weight %>
-            <%= render "workout_logs/set_form",
-                       workout_log: @workout_log,
-                       exercise_name: ex["name"],
-                       next_set_number: next_set,
-                       last_weight: last_weight,
-                       block_name: block["name"],
-                       exercise_index: ex_idx %>
-          <% end %>
-        </div>
+    <!-- Logged Sets grouped by exercise -->
+    <div id="exercise_cards">
+      <% grouped = @exercise_set_logs.group_by(&:exercise_name) %>
+      <% grouped.each do |exercise_name, sets| %>
+        <%= render "workout_logs/exercise_card",
+                   workout_log: @workout_log,
+                   exercise_name: exercise_name,
+                   set_logs: sets,
+                   next_set_number: sets.length + 1,
+                   last_weight: sets.last&.weight %>
       <% end %>
     </div>
+
+    <!-- Add Exercise (exercise autocomplete) -->
+    <% if @workout_log.in_progress? %>
+      <%= render "workout_logs/exercise_picker",
+                 workout_log: @workout_log,
+                 user: @workout_log.user,
+                 muscle_filter: @muscle_filter %>
+    <% end %>
+
+  <% else %>
+    <!-- Planned Workout Mode (original) -->
+
+    <!-- Stress Bar -->
+    <%= render "workout_logs/stress_bar", workout_log: @workout_log %>
+
+    <!-- Feedback -->
+    <%= render "workout_logs/feedback", feedback: @feedback %>
+
+    <!-- Exercise Blocks -->
+    <% @session_json["blocks"]&.each_with_index do |block, block_idx| %>
+      <div class="space-y-3">
+        <h3 class="text-[11px] font-bold uppercase tracking-[0.15em] text-neutral-500"><%= block["name"] %></h3>
+
+        <% block["exercises"]&.each_with_index do |ex, ex_idx| %>
+          <div class="rounded-2xl border border-neutral-700/40 bg-neutral-900/80 p-4">
+            <div class="flex items-center justify-between">
+              <p class="text-[14px] font-semibold text-white"><%= ex["name"] %></p>
+              <% if ex["sets"] %>
+                <span class="text-[13px] font-medium text-neutral-400"><%= ex["sets"] %> &times; <%= ex["rep_range"] %></span>
+              <% elsif ex["duration_minutes"] %>
+                <span class="text-[13px] font-medium text-neutral-400"><%= ex["duration_minutes"] %> min</span>
+              <% end %>
+            </div>
+
+            <% if ex["rpe_target"] %>
+              <p class="mt-1 text-[11px] text-neutral-500">Target RPE <%= ex["rpe_target"] %></p>
+            <% end %>
+
+            <!-- Logged sets -->
+            <div id="sets_for_<%= ex["name"].parameterize %>" class="mt-2 space-y-1">
+              <% @exercise_set_logs.select { |s| s.exercise_name == ex["name"] }.each do |set_log| %>
+                <%= render "workout_logs/set_row", set_log: set_log %>
+              <% end %>
+            </div>
+
+            <!-- Set form -->
+            <% if @workout_log.in_progress? %>
+              <% logged_sets = @exercise_set_logs.select { |s| s.exercise_name == ex["name"] } %>
+              <% next_set = logged_sets.length + 1 %>
+              <% last_weight = logged_sets.last&.weight %>
+              <%= render "workout_logs/set_form",
+                         workout_log: @workout_log,
+                         exercise_name: ex["name"],
+                         next_set_number: next_set,
+                         last_weight: last_weight,
+                         block_name: block["name"],
+                         exercise_index: ex_idx %>
+            <% end %>
+          </div>
+        <% end %>
+      </div>
+    <% end %>
   <% end %>
 
   <!-- Actions -->
   <% if @workout_log.in_progress? %>
     <div class="flex gap-3 pb-4">
-      <%= button_to "Complete Workout", complete_workout_log_path(@workout_log), method: :patch, class: "flex-1 rounded-xl bg-green-600 py-3 text-center font-semibold text-white hover:bg-green-500 active:bg-green-700" %>
-      <%= button_to "Abandon", abandon_workout_log_path(@workout_log), method: :patch, class: "rounded-xl bg-gray-800 px-6 py-3 font-medium text-gray-400 hover:bg-gray-700", data: { turbo_confirm: "Are you sure you want to abandon this workout?" } %>
+      <%= button_to "Complete Workout", complete_workout_log_path(@workout_log), method: :patch, class: "flex-1 rounded-xl bg-ivory py-3.5 text-center text-[15px] font-bold text-neutral-950 shadow-lg shadow-ivory/10 active:scale-[0.98] transition-all" %>
+      <%= button_to "Abandon", abandon_workout_log_path(@workout_log), method: :patch, class: "rounded-xl border border-neutral-700/40 bg-neutral-800/40 px-6 py-3 text-[13px] font-medium text-neutral-400", data: { turbo_confirm: "Are you sure you want to abandon this workout?" } %>
     </div>
   <% elsif @workout_log.completed? %>
-    <div class="rounded-xl bg-green-500/10 border border-green-500/30 p-4 text-center">
-      <p class="font-semibold text-green-400">Workout Completed</p>
-      <p class="mt-1 text-sm text-gray-400">
-        Stress: <%= number_with_precision(@workout_log.actual_stress, precision: 0) %> / <%= number_with_precision(@workout_log.allowed_stress, precision: 0) %>
-        (<%= (@workout_log.stress_ratio * 100).round %>%)
-      </p>
+    <div class="rounded-xl bg-teal-400/10 border border-teal-400/20 p-4 text-center">
+      <p class="text-[15px] font-bold text-teal-300">Workout Completed</p>
+      <% if @workout_log.actual_stress&.positive? %>
+        <p class="mt-1 text-[13px] text-neutral-400">
+          Total stress: <%= number_with_precision(@workout_log.actual_stress, precision: 0) %>
+        </p>
+      <% end %>
     </div>
   <% end %>
 </div>

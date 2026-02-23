@@ -1,0 +1,99 @@
+<div id="exercise_picker"
+     class="rounded-2xl border border-dashed border-neutral-700 bg-neutral-900/50 p-4"
+     data-controller="exercise-search"
+     data-exercise-search-exercises-value="<%= ExerciseCatalog.all_for_user(user).map { |e| { name: e.name, primary_muscle: e.primary_muscle, equipment_type: e.equipment_type } }.uniq { |e| e[:name] }.to_json %>"
+     data-exercise-search-create-url-value="<%= custom_exercises_path %>"
+     data-exercise-search-filter-value="<%= local_assigns[:muscle_filter] || '' %>">
+  <h3 class="mb-3 text-[11px] font-bold uppercase tracking-[0.15em] text-neutral-500">Add Exercise</h3>
+  <div class="relative">
+    <input type="text"
+           data-exercise-search-target="input"
+           data-action="input->exercise-search#search focus->exercise-search#search"
+           placeholder="Search exercises..."
+           autocomplete="off"
+           class="w-full rounded-xl border border-neutral-700 bg-neutral-800 px-4 py-3 text-sm text-white placeholder-neutral-500 focus:border-ivory/50 focus:outline-none focus:ring-1 focus:ring-ivory/30">
+    <div data-exercise-search-target="results"
+         class="absolute left-0 right-0 z-10 mt-1 max-h-48 overflow-y-auto rounded-xl border border-neutral-700 bg-neutral-900 shadow-lg hidden">
+    </div>
+  </div>
+
+  <!-- Form shown after exercise selection -->
+  <div data-exercise-search-target="form" class="mt-3 hidden">
+    <%= form_with url: workout_log_sets_path(workout_log), method: :post do |f| %>
+      <input type="hidden" name="exercise_name" data-exercise-search-target="exerciseName" value="">
+      <input type="hidden" name="set_number" value="1">
+      <p class="mb-2 text-[13px] font-semibold text-white" data-exercise-search-target="selectedLabel"></p>
+      <div class="flex items-end gap-2">
+        <div class="flex-1">
+          <label class="text-[11px] text-neutral-500">Weight</label>
+          <input type="number" name="weight" step="0.5" min="0" placeholder="lbs"
+                 class="mt-0.5 w-full rounded-lg border border-neutral-700/40 bg-neutral-800 px-3 py-2 text-[13px] text-white placeholder-neutral-500 focus:border-ivory/50 focus:outline-none">
+        </div>
+        <div class="flex-1">
+          <label class="text-[11px] text-neutral-500">Reps</label>
+          <input type="number" name="reps" min="1" placeholder="reps"
+                 class="mt-0.5 w-full rounded-lg border border-neutral-700/40 bg-neutral-800 px-3 py-2 text-[13px] text-white placeholder-neutral-500 focus:border-ivory/50 focus:outline-none">
+        </div>
+        <div class="w-16">
+          <label class="text-[11px] text-neutral-500">RPE</label>
+          <input type="number" name="rpe" step="0.5" min="1" max="10" placeholder="RPE"
+                 class="mt-0.5 w-full rounded-lg border border-neutral-700/40 bg-neutral-800 px-3 py-2 text-[13px] text-white placeholder-neutral-500 focus:border-ivory/50 focus:outline-none">
+        </div>
+        <div>
+          <input type="submit" value="Log" class="rounded-lg bg-ivory px-4 py-2 text-[13px] font-bold text-neutral-950 cursor-pointer">
+        </div>
+      </div>
+    <% end %>
+  </div>
+
+  <!-- Custom exercise creation form (hidden by default) -->
+  <div data-exercise-search-target="customForm" class="mt-3 hidden">
+    <%= form_with url: custom_exercises_path, method: :post, data: { action: "turbo:submit-end->exercise-search#customCreated" } do |f| %>
+      <p class="mb-2 text-[13px] font-semibold text-white">Create Custom Exercise</p>
+      <div id="custom_exercise_errors"></div>
+      <div class="space-y-2">
+        <div>
+          <label class="text-[11px] text-neutral-500">Name</label>
+          <input type="text" name="custom_exercise[name]" data-exercise-search-target="customName"
+                 class="mt-0.5 w-full rounded-lg border border-neutral-700/40 bg-neutral-800 px-3 py-2 text-[13px] text-white placeholder-neutral-500 focus:border-ivory/50 focus:outline-none" readonly>
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="text-[11px] text-neutral-500">Muscle Group</label>
+            <select name="custom_exercise[primary_muscle]"
+                    class="mt-0.5 w-full rounded-lg border border-neutral-700/40 bg-neutral-800 px-3 py-2 text-[13px] text-white focus:border-ivory/50 focus:outline-none">
+              <% CustomExercise::VALID_MUSCLES.each do |m| %>
+                <option value="<%= m %>"><%= m.titleize.gsub("_", " ") %></option>
+              <% end %>
+            </select>
+          </div>
+          <div>
+            <label class="text-[11px] text-neutral-500">Movement</label>
+            <select name="custom_exercise[movement_pattern]"
+                    class="mt-0.5 w-full rounded-lg border border-neutral-700/40 bg-neutral-800 px-3 py-2 text-[13px] text-white focus:border-ivory/50 focus:outline-none">
+              <% CustomExercise::VALID_MOVEMENTS.each do |m| %>
+                <option value="<%= m %>"><%= m.titleize.gsub("_", " ") %></option>
+              <% end %>
+            </select>
+          </div>
+          <div>
+            <label class="text-[11px] text-neutral-500">Equipment</label>
+            <select name="custom_exercise[equipment_type]"
+                    class="mt-0.5 w-full rounded-lg border border-neutral-700/40 bg-neutral-800 px-3 py-2 text-[13px] text-white focus:border-ivory/50 focus:outline-none">
+              <option value="barbell">Barbell</option>
+              <option value="dumbbell">Dumbbell</option>
+              <option value="cable">Cable</option>
+              <option value="machine">Machine</option>
+              <option value="bodyweight">Bodyweight</option>
+              <option value="band">Band</option>
+              <option value="other" selected>Other</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <input type="submit" value="Create & Select" class="rounded-lg bg-teal-500 px-4 py-2 text-[13px] font-bold text-white cursor-pointer">
+        </div>
+      </div>
+    <% end %>
+  </div>
+</div>

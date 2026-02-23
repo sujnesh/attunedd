@@ -1,0 +1,46 @@
+<% first_set = @set_log.set_number == 1 && @workout_log.planned_session.nil? %>
+
+<% if first_set %>
+  <%# Insert full exercise card before the picker %>
+  <%= turbo_stream.before "exercise_picker" do %>
+    <%= render "workout_logs/exercise_card",
+               workout_log: @workout_log,
+               exercise_name: @exercise_name,
+               set_logs: [@set_log],
+               next_set_number: @next_set_number,
+               last_weight: @set_log.weight %>
+  <% end %>
+  <%# Reset the picker (clear input, hide form) %>
+  <%= turbo_stream.replace "exercise_picker" do %>
+    <%= render "workout_logs/exercise_picker",
+               workout_log: @workout_log,
+               user: @workout_log.user %>
+  <% end %>
+<% else %>
+  <%# Existing: append set row + replace set form %>
+  <%= turbo_stream.append "sets_for_#{@exercise_name.parameterize}" do %>
+    <%= render "workout_logs/set_row", set_log: @set_log %>
+  <% end %>
+  <%= turbo_stream.replace "set_form_#{@exercise_name.parameterize}" do %>
+    <%= render "workout_logs/set_form",
+               workout_log: @workout_log,
+               exercise_name: @exercise_name,
+               next_set_number: @next_set_number,
+               last_weight: @set_log.weight,
+               block_name: @set_log.block_name,
+               exercise_index: @set_log.exercise_index %>
+  <% end %>
+<% end %>
+
+<%# These always run %>
+<%= turbo_stream.replace "stress_bar" do %>
+  <%= render "workout_logs/stress_bar", workout_log: @workout_log %>
+<% end %>
+<%= turbo_stream.replace "feedback" do %>
+  <%= render "workout_logs/feedback", feedback: @feedback %>
+<% end %>
+<% if @workout_log.projected_adaptation_score %>
+  <%= turbo_stream.replace "coach_score" do %>
+    <%= render "workout_logs/coach_score", workout_log: @workout_log %>
+  <% end %>
+<% end %>

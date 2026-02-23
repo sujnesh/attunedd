@@ -14,3 +14,11 @@
 # ActiveSupport::Inflector.inflections(:en) do |inflect|
 #   inflect.acronym "RESTful"
 # end
+
+ActiveSupport::Inflector.inflections(:en) do |inflect|
+  inflect.acronym "LLM"
+end
+
+Rails.autoloaders.each do |autoloader|
+  autoloader.inflector.inflect("llm" => "LLM")
+end

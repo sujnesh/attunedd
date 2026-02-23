@@ -110,7 +110,7 @@ class SessionControllerService
   private
 
   def populate_muscle_data(set_log, exercise_name)
-    entry = ExerciseCatalog.lookup(exercise_name)
+    entry = ExerciseCatalog.lookup_for_user(exercise_name, @user)
     return unless entry
 
     set_log.update_columns(muscle_group: entry.primary_muscle, movement_pattern: entry.movement_pattern)

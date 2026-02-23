@@ -20,6 +20,7 @@ Rails.application.routes.draw do
   resources :workout_logs, only: [:create, :show] do
     collection do
       post :override_rest
+      post :start_free
     end
     member do
       patch :complete
@@ -28,6 +29,7 @@ Rails.application.routes.draw do
     resources :sets, only: [:create], controller: "workout_log_sets"
   end
 
+  resources :custom_exercises, only: [:create]
   resources :exercise_swaps, only: [:index]
 
   get "up" => "rails/health#show", as: :rails_health_check

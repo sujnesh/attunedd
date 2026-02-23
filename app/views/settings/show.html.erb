@@ -1,73 +1,126 @@
-<% content_for(:title, "Settings - WHOOP Coach") %>
+<% content_for(:title, "Settings - Attunedd") %>
 
 <div class="space-y-6">
-  <h1 class="text-2xl font-bold">Settings</h1>
+  <h1 class="text-2xl font-extrabold tracking-tight">Settings</h1>
 
-  <!-- WHOOP Connection (placeholder for M2) -->
-  <div class="rounded-2xl border border-gray-800 bg-gray-900 p-4">
-    <div class="flex items-center justify-between">
-      <div>
-        <h2 class="font-semibold">WHOOP Connection</h2>
-        <p class="text-sm text-gray-400">Not connected</p>
+  <!-- WHOOP Connection -->
+  <% if @whoop_connection&.connected? %>
+    <div class="rounded-2xl border border-teal-400/15 bg-gradient-to-br from-teal-400/5 to-transparent p-5">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <div class="flex h-8 w-8 items-center justify-center rounded-full bg-teal-400/15">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-teal-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+            </svg>
+          </div>
+          <div>
+            <h2 class="text-[15px] font-bold">WHOOP</h2>
+            <% if @whoop_connection.last_synced_at %>
+              <p class="text-[11px] text-neutral-500">Last synced <%= time_ago_in_words(@whoop_connection.last_synced_at) %> ago</p>
+            <% else %>
+              <p class="text-[11px] text-neutral-500">Syncing...</p>
+            <% end %>
+          </div>
+        </div>
+        <span class="inline-flex items-center gap-1.5">
+          <span class="h-2 w-2 rounded-full bg-teal-400 animate-pulse"></span>
+          <span class="text-[11px] font-bold uppercase tracking-wider text-teal-300">Connected</span>
+        </span>
       </div>
-      <span class="rounded-lg bg-gray-800 px-3 py-1.5 text-xs font-medium text-gray-500">Coming Soon</span>
+      <div class="mt-4 flex gap-2">
+        <%= button_to "Sync Now", whoop_sync_path, method: :post, class: "flex-1 cursor-pointer rounded-xl border border-neutral-700/40 bg-neutral-800/40 px-4 py-2 text-center text-[13px] font-medium text-neutral-300 transition hover:border-neutral-600" %>
+        <%= button_to "Disconnect", whoop_disconnect_path, method: :delete, class: "flex-1 cursor-pointer rounded-xl border border-neutral-600/30 px-4 py-2 text-center text-[13px] font-medium text-neutral-400 transition hover:bg-neutral-800", data: { turbo_confirm: "Are you sure you want to disconnect WHOOP?" } %>
+      </div>
     </div>
-  </div>
+  <% elsif @whoop_connection&.error? %>
+    <div class="rounded-2xl border border-orange-400/15 bg-gradient-to-br from-orange-400/5 to-transparent p-5">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <div class="flex h-8 w-8 items-center justify-center rounded-full bg-orange-400/15">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-orange-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+            </svg>
+          </div>
+          <div>
+            <h2 class="text-[15px] font-bold">WHOOP Connection Error</h2>
+            <p class="text-[11px] text-neutral-500">There was a problem syncing your data</p>
+          </div>
+        </div>
+        <span class="inline-flex items-center gap-1.5">
+          <span class="h-2 w-2 rounded-full bg-orange-400"></span>
+          <span class="text-[11px] font-bold uppercase tracking-wider text-orange-400">Error</span>
+        </span>
+      </div>
+      <div class="mt-4">
+        <%= link_to "Reconnect WHOOP", whoop_auth_path, class: "block w-full rounded-xl bg-ivory px-4 py-2.5 text-center text-[13px] font-bold text-neutral-950 shadow-lg shadow-ivory/10 transition" %>
+      </div>
+    </div>
+  <% else %>
+    <div class="rounded-2xl border border-neutral-700/40 bg-neutral-900/80 p-5">
+      <div>
+        <h2 class="text-[15px] font-bold">WHOOP Connection</h2>
+        <p class="mt-0.5 text-[13px] text-neutral-500">Unlock recovery-driven coaching</p>
+      </div>
+      <div class="mt-4">
+        <%= link_to "Connect WHOOP", whoop_auth_path, class: "block w-full rounded-xl bg-ivory py-3 text-center text-[15px] font-bold text-neutral-950 shadow-lg shadow-ivory/10 transition" %>
+      </div>
+    </div>
+  <% end %>
 
   <!-- Workout Preferences -->
   <% if @preference %>
-    <div class="rounded-2xl border border-gray-800 bg-gray-900 p-4">
-      <h2 class="mb-4 font-semibold">Workout Preferences</h2>
-      <div class="space-y-3">
-        <div class="flex justify-between text-sm">
-          <span class="text-gray-400">Training Type</span>
-          <span><%= @preference.training_type.titleize %></span>
+    <div class="rounded-2xl border border-neutral-700/40 bg-neutral-900/80 p-5">
+      <h2 class="mb-4 text-[15px] font-bold">Workout Preferences</h2>
+      <div class="space-y-0">
+        <div class="flex justify-between border-b border-neutral-700/40 pb-3 pt-0">
+          <span class="text-[13px] text-neutral-500">Training Type</span>
+          <span class="text-[13px] font-semibold text-white"><%= @preference.training_type.titleize %></span>
         </div>
-        <div class="flex justify-between text-sm">
-          <span class="text-gray-400">Days Per Week</span>
-          <span><%= @preference.days_per_week %></span>
+        <div class="flex justify-between border-b border-neutral-700/40 py-3">
+          <span class="text-[13px] text-neutral-500">Days Per Week</span>
+          <span class="text-[13px] font-semibold text-white"><%= @preference.days_per_week %></span>
         </div>
-        <div class="flex justify-between text-sm">
-          <span class="text-gray-400">Session Length</span>
-          <span><%= @preference.session_minutes %> min</span>
+        <div class="flex justify-between border-b border-neutral-700/40 py-3">
+          <span class="text-[13px] text-neutral-500">Session Length</span>
+          <span class="text-[13px] font-semibold text-white"><%= @preference.session_minutes %> min</span>
         </div>
-        <div class="flex justify-between text-sm">
-          <span class="text-gray-400">Experience</span>
-          <span><%= @preference.experience_level.titleize %></span>
+        <div class="flex justify-between border-b border-neutral-700/40 py-3">
+          <span class="text-[13px] text-neutral-500">Experience</span>
+          <span class="text-[13px] font-semibold text-white"><%= @preference.experience_level.titleize %></span>
         </div>
-        <div class="flex justify-between text-sm">
-          <span class="text-gray-400">Equipment</span>
-          <span><%= @preference.equipment == "gym" ? "Full Gym" : @preference.equipment.titleize %></span>
+        <div class="flex justify-between border-b border-neutral-700/40 py-3">
+          <span class="text-[13px] text-neutral-500">Equipment</span>
+          <span class="text-[13px] font-semibold text-white"><%= @preference.equipment == "gym" ? "Full Gym" : @preference.equipment.titleize %></span>
         </div>
-        <div class="flex justify-between text-sm">
-          <span class="text-gray-400">Primary Goal</span>
-          <span><%= @preference.primary_goal.titleize %></span>
+        <div class="flex justify-between <%= @preference.constraints.present? ? 'border-b border-neutral-700/40' : '' %> py-3">
+          <span class="text-[13px] text-neutral-500">Primary Goal</span>
+          <span class="text-[13px] font-semibold text-white"><%= @preference.primary_goal.titleize %></span>
         </div>
         <% if @preference.constraints.present? %>
-          <div class="flex justify-between text-sm">
-            <span class="text-gray-400">Constraints</span>
-            <span class="max-w-48 text-right"><%= @preference.constraints %></span>
+          <div class="flex justify-between pt-3">
+            <span class="text-[13px] text-neutral-500">Constraints</span>
+            <span class="max-w-48 text-right text-[13px] font-semibold text-white"><%= @preference.constraints %></span>
           </div>
         <% end %>
       </div>
 
       <div class="mt-4">
-        <%= link_to "Update Preferences", new_onboarding_path, class: "block w-full rounded-xl border border-gray-700 px-4 py-2.5 text-center text-sm font-medium transition hover:border-gray-500" %>
+        <%= link_to "Update Preferences", new_onboarding_path, class: "block w-full rounded-xl border border-ivory/20 px-4 py-2.5 text-center text-[13px] font-semibold text-ivory transition hover:bg-ivory/10" %>
       </div>
     </div>
   <% end %>
 
   <!-- Account -->
-  <div class="rounded-2xl border border-gray-800 bg-gray-900 p-4">
-    <h2 class="mb-4 font-semibold">Account</h2>
-    <div class="space-y-3">
-      <div class="flex justify-between text-sm">
-        <span class="text-gray-400">Email</span>
-        <span><%= current_user.email %></span>
+  <div class="rounded-2xl border border-neutral-700/40 bg-neutral-900/80 p-5">
+    <h2 class="mb-4 text-[15px] font-bold">Account</h2>
+    <div>
+      <div class="flex justify-between">
+        <span class="text-[13px] text-neutral-500">Email</span>
+        <span class="text-[13px] font-semibold text-white"><%= current_user.email %></span>
       </div>
     </div>
     <div class="mt-4">
-      <%= button_to "Sign Out", destroy_user_session_path, method: :delete, class: "w-full cursor-pointer rounded-xl border border-red-500/30 px-4 py-2.5 text-center text-sm font-medium text-red-400 transition hover:bg-red-500/10" %>
+      <%= button_to "Sign Out", destroy_user_session_path, method: :delete, class: "w-full cursor-pointer rounded-xl border border-neutral-600/30 px-4 py-2.5 text-center text-[13px] font-medium text-neutral-400 transition hover:bg-neutral-800" %>
     </div>
   </div>
 </div>

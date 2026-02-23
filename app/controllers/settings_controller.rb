@@ -3,5 +3,6 @@ class SettingsController < ApplicationController
 
   def show
     @preference = current_user.workout_preference
+    @whoop_connection = current_user.whoop_connection
   end
 end
