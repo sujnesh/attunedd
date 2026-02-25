@@ -43,19 +43,22 @@ class SessionControllerService
     )
   end
 
-  def log_set(workout_log, exercise_name:, set_number:, weight:, reps:, rpe:, block_name: nil, exercise_index: nil)
-    # Override constraints: block heavy neural lifts
-    if workout_log.override_flag? && ExerciseCatalog.heavy_neural?(exercise_name)
-      swaps = ExerciseCatalog.compatible_swaps(exercise_name)
-      swap_names = swaps.first(3).map(&:name)
+  def log_set(workout_log, exercise_name:, set_number:, weight:, reps:, rpe:,
+              block_name: nil, exercise_index: nil, confirm_override: false)
+    # Policy cap enforcement
+    violation = PolicyEnforcer.check(
+      workout_log: workout_log, exercise_name: exercise_name,
+      rpe: rpe.to_f, confirm_override: confirm_override
+    )
+
+    if violation
+      swaps = violation.type == :heavy_neural_block ?
+        ExerciseCatalog.compatible_swaps(exercise_name).first(3).map(&:name) : []
       return {
-        set_log: nil,
-        feedback: { type: :warning, message: "Heavy lifts are not allowed during override sessions. Try a lighter alternative.", suggestions: swap_names }
+        set_log: nil, violation: violation,
+        feedback: { type: :blocked, message: violation.message, suggestions: swaps }
       }
     end
-
-    # Override constraints: cap RPE at 7
-    rpe = [rpe.to_f, 7.0].min if workout_log.override_flag?
 
     stress = if weight.present? && weight.to_f > 0
       StressCalculator.set_stress(weight: weight, reps: reps, rpe: rpe)
@@ -72,8 +75,11 @@ class SessionControllerService
       rpe: rpe.to_f,
       stress_units: stress,
       block_name: block_name,
-      exercise_index: exercise_index
+      exercise_index: exercise_index,
+      cap_override: confirm_override
     )
+
+    record_override(workout_log, violation_type: "set_override") if confirm_override
 
     # Auto-populate muscle_group and movement_pattern from catalog
     populate_muscle_data(set_log, exercise_name)
@@ -108,6 +114,11 @@ class SessionControllerService
   end
 
   private
+
+  def record_override(workout_log, violation_type:)
+    workout_log.increment!(:session_override_count)
+    workout_log.update!(override_type: violation_type, override_timestamp: Time.current)
+  end
 
   def populate_muscle_data(set_log, exercise_name)
     entry = ExerciseCatalog.lookup_for_user(exercise_name, @user)

@@ -14,5 +14,9 @@ FactoryBot.define do
       muscle_group { "chest" }
       movement_pattern { "horizontal_push" }
     end
+
+    trait :overridden do
+      cap_override { true }
+    end
   end
 end

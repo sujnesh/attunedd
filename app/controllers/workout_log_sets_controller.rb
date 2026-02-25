@@ -11,6 +11,17 @@ class WorkoutLogSetsController < ApplicationController
     end
   end
 
+  def parse
+    @workout_log = current_user.workout_logs.find(params[:workout_log_id])
+    parser = WorkoutParser::Parser.new(user: current_user)
+    @parse_result = parser.call(params[:raw_input])
+
+    respond_to do |format|
+      format.turbo_stream
+      format.json { render json: parse_result_json }
+    end
+  end
+
   private
 
   def create_planned_set
@@ -23,10 +34,12 @@ class WorkoutLogSetsController < ApplicationController
       reps: params[:reps],
       rpe: params[:rpe],
       block_name: params[:block_name],
-      exercise_index: params[:exercise_index]
+      exercise_index: params[:exercise_index],
+      confirm_override: params[:confirm_override] == "true"
     )
 
     @set_log = result[:set_log]
+    @violation = result[:violation]
     @feedback = result[:feedback]
     @workout_log.reload
     @exercise_name = params[:exercise_name]
@@ -47,6 +60,34 @@ class WorkoutLogSetsController < ApplicationController
     rpe = params[:rpe].to_f
     rpe = 7.0 if rpe.zero?
     set_number = params[:set_number].to_i
+    confirm_override = params[:confirm_override] == "true"
+
+    # Policy cap enforcement
+    violation = PolicyEnforcer.check(
+      workout_log: @workout_log, exercise_name: exercise_name,
+      rpe: rpe, confirm_override: confirm_override
+    )
+
+    if violation
+      @set_log = nil
+      @violation = violation
+      swaps = violation.type == :heavy_neural_block ?
+        ExerciseCatalog.compatible_swaps(exercise_name).first(3).map(&:name) : []
+      @feedback = { type: :blocked, message: violation.message, suggestions: swaps }
+      @exercise_name = exercise_name
+      @next_set_number = set_number
+      respond_to do |format|
+        format.turbo_stream
+        format.html { redirect_to workout_log_path(@workout_log) }
+      end
+      return
+    end
+
+    # Record override
+    if confirm_override
+      @workout_log.increment!(:session_override_count)
+      @workout_log.update!(override_type: "set_override", override_timestamp: Time.current)
+    end
 
     # Compute stress
     stress = if weight.present? && weight.to_f > 0
@@ -66,7 +107,8 @@ class WorkoutLogSetsController < ApplicationController
       rpe: rpe,
       stress_units: stress,
       muscle_group: entry&.primary_muscle,
-      movement_pattern: entry&.movement_pattern
+      movement_pattern: entry&.movement_pattern,
+      cap_override: confirm_override
     )
 
     @workout_log.update!(actual_stress: @workout_log.cumulative_stress)
@@ -84,6 +126,18 @@ class WorkoutLogSetsController < ApplicationController
       format.turbo_stream
       format.html { redirect_to workout_log_path(@workout_log) }
     end
+  end
+
+  def parse_result_json
+    {
+      valid: @parse_result.valid?,
+      exercise: @parse_result.exercise,
+      sets: @parse_result.sets.map { |s| { weight: s.weight, reps: s.reps, rpe: s.rpe } },
+      unit: @parse_result.unit,
+      confidence: @parse_result.confidence,
+      layer: @parse_result.layer,
+      raw_input: @parse_result.raw_input
+    }
   end
 
   def maybe_reevaluate_policy

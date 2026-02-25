@@ -34,5 +34,17 @@ FactoryBot.define do
       policy_reasons { [] }
       policy_caps { {} }
     end
+
+    trait :with_optimal_caps do
+      policy_caps { { max_rpe: 10, max_allowed_stress_pct: 100, block_heavy_neural: false, max_cardio_zone: 5 } }
+    end
+
+    trait :with_suboptimal_caps do
+      policy_caps { { max_rpe: 8, max_allowed_stress_pct: 85, block_heavy_neural: false, max_cardio_zone: 5 } }
+    end
+
+    trait :with_high_risk_caps do
+      policy_caps { { max_rpe: 7, max_allowed_stress_pct: 60, block_heavy_neural: true, max_cardio_zone: 3 } }
+    end
   end
 end

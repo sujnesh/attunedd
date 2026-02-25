@@ -142,26 +142,28 @@ RSpec.describe SessionControllerService do
   describe "override constraints in #log_set" do
     let(:workout_log) do
       log = subject.start_workout_with_override
+      # persist_policy! sets high_risk caps on override sessions
+      log.update!(policy_caps: { max_rpe: 7, max_allowed_stress_pct: 60, block_heavy_neural: true })
       log
     end
 
-    it "blocks heavy neural lifts during override" do
+    it "blocks heavy neural lifts via policy caps" do
       result = subject.log_set(
         workout_log,
         exercise_name: "Barbell Back Squat",
         set_number: 1,
         weight: 225,
         reps: 5,
-        rpe: 8
+        rpe: 6
       )
 
       expect(result[:set_log]).to be_nil
-      expect(result[:feedback][:type]).to eq(:warning)
-      expect(result[:feedback][:message]).to include("not allowed")
+      expect(result[:feedback][:type]).to eq(:blocked)
+      expect(result[:feedback][:message]).to include("blocked")
       expect(result[:feedback][:suggestions]).to be_present
     end
 
-    it "caps RPE at 7 during override" do
+    it "blocks RPE above cap instead of clamping" do
       result = subject.log_set(
         workout_log,
         exercise_name: "Lateral Raise",
@@ -171,11 +173,12 @@ RSpec.describe SessionControllerService do
         rpe: 9.0
       )
 
-      expect(result[:set_log]).to be_persisted
-      expect(result[:set_log].rpe).to eq(7.0)
+      expect(result[:set_log]).to be_nil
+      expect(result[:feedback][:type]).to eq(:blocked)
+      expect(result[:feedback][:message]).to include("RPE 9.0")
     end
 
-    it "allows non-heavy lifts during override" do
+    it "allows non-heavy lifts within RPE cap" do
       result = subject.log_set(
         workout_log,
         exercise_name: "Dumbbell Bench Press",
@@ -186,6 +189,67 @@ RSpec.describe SessionControllerService do
       )
 
       expect(result[:set_log]).to be_persisted
+    end
+  end
+
+  describe "policy cap enforcement in #log_set" do
+    let(:workout_log) { subject.start_workout }
+
+    it "blocks set when RPE exceeds policy cap" do
+      workout_log.update!(policy_caps: { max_rpe: 8, max_allowed_stress_pct: 100, block_heavy_neural: false })
+
+      result = subject.log_set(workout_log, exercise_name: "Lateral Raise", set_number: 1, weight: 20, reps: 12, rpe: 9.0)
+
+      expect(result[:set_log]).to be_nil
+      expect(result[:violation]).to be_a(PolicyEnforcer::Violation)
+      expect(result[:violation].type).to eq(:rpe_cap)
+      expect(result[:feedback][:type]).to eq(:blocked)
+    end
+
+    it "blocks heavy neural when block_heavy_neural is true in caps" do
+      workout_log.update!(policy_caps: { max_rpe: 10, max_allowed_stress_pct: 100, block_heavy_neural: true })
+
+      result = subject.log_set(workout_log, exercise_name: "Barbell Back Squat", set_number: 1, weight: 225, reps: 5, rpe: 7)
+
+      expect(result[:set_log]).to be_nil
+      expect(result[:violation].type).to eq(:heavy_neural_block)
+    end
+
+    it "allows set with confirm_override: true" do
+      workout_log.update!(policy_caps: { max_rpe: 7, max_allowed_stress_pct: 100, block_heavy_neural: false })
+
+      result = subject.log_set(workout_log, exercise_name: "Lateral Raise", set_number: 1, weight: 20, reps: 12, rpe: 9.0, confirm_override: true)
+
+      expect(result[:set_log]).to be_persisted
+      expect(result[:set_log].rpe).to eq(9.0)
+    end
+
+    it "increments session_override_count on override" do
+      workout_log.update!(policy_caps: { max_rpe: 7, max_allowed_stress_pct: 100, block_heavy_neural: false })
+
+      expect {
+        subject.log_set(workout_log, exercise_name: "Lateral Raise", set_number: 1, weight: 20, reps: 12, rpe: 9.0, confirm_override: true)
+      }.to change { workout_log.reload.session_override_count }.from(0).to(1)
+    end
+
+    it "flags cap_override: true on overridden set" do
+      workout_log.update!(policy_caps: { max_rpe: 7, max_allowed_stress_pct: 100, block_heavy_neural: false })
+
+      result = subject.log_set(workout_log, exercise_name: "Lateral Raise", set_number: 1, weight: 20, reps: 12, rpe: 9.0, confirm_override: true)
+
+      expect(result[:set_log].cap_override).to be true
+    end
+
+    it "blocks when stress cap exceeded" do
+      workout_log.update!(
+        allowed_stress: 100.0, actual_stress: 90.0,
+        policy_caps: { max_rpe: 10, max_allowed_stress_pct: 85, block_heavy_neural: false }
+      )
+
+      result = subject.log_set(workout_log, exercise_name: "Lateral Raise", set_number: 1, weight: 20, reps: 12, rpe: 7.0)
+
+      expect(result[:set_log]).to be_nil
+      expect(result[:violation].type).to eq(:stress_cap)
     end
   end
 

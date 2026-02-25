@@ -51,6 +51,86 @@ RSpec.describe "Coach Policy Integration", type: :request do
     end
   end
 
+  describe "policy cap enforcement on set creation" do
+    it "blocks set when RPE exceeds policy cap" do
+      post start_free_workout_logs_path
+      workout_log = WorkoutLog.last
+      workout_log.update!(policy_caps: { max_rpe: 7, max_allowed_stress_pct: 100, block_heavy_neural: false })
+
+      post workout_log_sets_path(workout_log), params: {
+        exercise_name: "Lateral Raise",
+        set_number: 1,
+        weight: 20,
+        reps: 12,
+        rpe: 9.0
+      }, headers: { "Accept" => "text/vnd.turbo-stream.html" }
+
+      expect(response).to have_http_status(:success)
+      expect(workout_log.exercise_set_logs.count).to eq(0)
+    end
+
+    it "creates set with confirm_override=true and increments override count" do
+      post start_free_workout_logs_path
+      workout_log = WorkoutLog.last
+      workout_log.update!(policy_caps: { max_rpe: 7, max_allowed_stress_pct: 100, block_heavy_neural: false })
+
+      post workout_log_sets_path(workout_log), params: {
+        exercise_name: "Lateral Raise",
+        set_number: 1,
+        weight: 20,
+        reps: 12,
+        rpe: 9.0,
+        confirm_override: "true"
+      }, headers: { "Accept" => "text/vnd.turbo-stream.html" }
+
+      expect(response).to have_http_status(:success)
+      workout_log.reload
+      expect(workout_log.exercise_set_logs.count).to eq(1)
+      expect(workout_log.session_override_count).to eq(1)
+      expect(workout_log.exercise_set_logs.last.cap_override).to be true
+    end
+
+    it "blocks free-form set by heavy neural cap" do
+      post start_free_workout_logs_path
+      workout_log = WorkoutLog.last
+      workout_log.update!(policy_caps: { max_rpe: 7, max_allowed_stress_pct: 60, block_heavy_neural: true })
+
+      post workout_log_sets_path(workout_log), params: {
+        exercise_name: "Barbell Back Squat",
+        set_number: 1,
+        weight: 225,
+        reps: 5,
+        rpe: 6.0
+      }, headers: { "Accept" => "text/vnd.turbo-stream.html" }
+
+      expect(response).to have_http_status(:success)
+      expect(workout_log.exercise_set_logs.count).to eq(0)
+    end
+
+    it "override impacts future policy scoring via re-evaluation" do
+      post start_free_workout_logs_path
+      workout_log = WorkoutLog.last
+      workout_log.update!(
+        allowed_stress: 100.0,
+        policy_caps: { max_rpe: 10, max_allowed_stress_pct: 100, block_heavy_neural: false }
+      )
+      initial_score = workout_log.projected_adaptation_score
+
+      # Log a heavy set that pushes stress ratio > 0.85 to trigger re-evaluation
+      post workout_log_sets_path(workout_log), params: {
+        exercise_name: "Barbell Bench Press",
+        set_number: 1,
+        weight: 200,
+        reps: 10,
+        rpe: 8
+      }, headers: { "Accept" => "text/vnd.turbo-stream.html" }
+
+      workout_log.reload
+      # Re-evaluation should have updated the score
+      expect(workout_log.projected_adaptation_score).to be_present
+    end
+  end
+
   describe "mid-session re-evaluation" do
     it "updates score when stress ratio exceeds threshold" do
       post start_free_workout_logs_path

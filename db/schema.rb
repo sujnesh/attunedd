@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_02_23_174738) do
+ActiveRecord::Schema[8.1].define(version: 2026_02_25_150813) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -29,6 +29,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_23_174738) do
 
   create_table "exercise_set_logs", force: :cascade do |t|
     t.string "block_name"
+    t.boolean "cap_override", default: false, null: false
     t.datetime "created_at", null: false
     t.integer "exercise_index"
     t.string "exercise_name", null: false
@@ -177,12 +178,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_23_174738) do
     t.datetime "created_at", null: false
     t.integer "override_count_snapshot"
     t.boolean "override_flag", default: false, null: false
+    t.text "override_reason"
+    t.datetime "override_timestamp"
+    t.string "override_type"
     t.bigint "planned_session_id"
     t.float "planned_stress"
     t.jsonb "policy_caps", default: {}
     t.jsonb "policy_reasons", default: []
     t.integer "projected_adaptation_score"
     t.string "risk_band"
+    t.integer "session_override_count", default: 0, null: false
     t.datetime "started_at", null: false
     t.integer "status", default: 0, null: false
     t.datetime "updated_at", null: false
