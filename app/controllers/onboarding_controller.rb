@@ -74,17 +74,33 @@ class OnboardingController < ApplicationController
   end
 
   def process_onboarding!
+    # Idempotency: skip if already onboarded
+    if current_user.training_mode == "guidance_mode" || current_user.plans.exists?
+      redirect_to authenticated_root_path and return
+    end
+
     case current_user.training_mode
     when "clean_slate"
       PlanGenerator.new(current_user).generate!
     when "import_recent_workouts"
       PlanGenerator.new(current_user).generate!
       if session[:import_text].present?
-        WorkoutImportService.new(current_user, session.delete(:import_text)).call
+        begin
+          WorkoutImportService.new(current_user, session.delete(:import_text)).call
+        rescue StandardError => e
+          Rails.logger.error("[Onboarding] Workout import failed: #{e.message}")
+          flash[:alert] = "We couldn't parse your workouts, but your plan is ready."
+        end
       end
     when "import_existing_plan"
       if session[:import_text].present?
-        PlanImportService.new(current_user, session.delete(:import_text)).call
+        begin
+          PlanImportService.new(current_user, session.delete(:import_text)).call
+        rescue StandardError => e
+          Rails.logger.error("[Onboarding] Plan import failed: #{e.message}")
+          PlanGenerator.new(current_user).generate!
+          flash[:alert] = "We couldn't parse your plan, so we generated one from your preferences."
+        end
       else
         PlanGenerator.new(current_user).generate!
       end
@@ -92,7 +108,7 @@ class OnboardingController < ApplicationController
       # No plan needed — guidance mode users go straight to dashboard
     end
 
-    redirect_to authenticated_root_path, notice: "You're all set!"
+    redirect_to authenticated_root_path, notice: flash[:alert] ? nil : "You're all set!"
   end
 
   def skip_import?

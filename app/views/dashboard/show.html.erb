@@ -132,41 +132,9 @@
     </div>
   <% end %>
 
-  <!-- Section 3.5: Projected Adaptation Score -->
-  <% if @policy %>
-    <div class="rounded-2xl border border-neutral-700/40 bg-neutral-900/80 p-4">
-      <div class="flex items-center justify-between">
-        <div>
-          <span class="text-[11px] font-bold uppercase tracking-[0.15em] text-neutral-500">Projected Adaptation</span>
-          <% band_color = case @policy.risk_band
-                           when :optimal then "text-teal-300"
-                           when :suboptimal then "text-amber-300"
-                           when :high_risk then "text-orange-300"
-                           end %>
-          <p class="mt-0.5 text-2xl font-extrabold <%= band_color %>">
-            <%= @policy.projected_adaptation_score %><span class="text-sm font-medium text-neutral-500">/100</span>
-          </p>
-        </div>
-        <% badge_classes = case @policy.risk_band
-                           when :optimal then "bg-teal-400/15 text-teal-300 border-teal-400/20"
-                           when :suboptimal then "bg-amber-400/15 text-amber-300 border-amber-400/20"
-                           when :high_risk then "bg-orange-400/15 text-orange-300 border-orange-400/20"
-                           end %>
-        <span class="rounded-full border px-3 py-1 text-[11px] font-bold uppercase tracking-wide <%= badge_classes %>">
-          <%= @policy.risk_band.to_s.titleize.gsub("_", " ") %>
-        </span>
-      </div>
-      <% if @policy.reasons.any? %>
-        <ul class="mt-2 space-y-0.5">
-          <% @policy.reasons.first(3).each do |reason| %>
-            <li class="text-[12px] text-neutral-400">&bull; <%= reason %></li>
-          <% end %>
-        </ul>
-      <% end %>
-      <% if @policy.override_required %>
-        <p class="mt-2 text-[11px] text-amber-300/80">Session may require adjusted intensity.</p>
-      <% end %>
-    </div>
+  <!-- Section 3.5: Coach Decision -->
+  <% if @coach_decision %>
+    <%= render "shared/coach_decision_card", presenter: @coach_decision %>
   <% end %>
 
   <!-- Section 4: Override Escalation Warning -->

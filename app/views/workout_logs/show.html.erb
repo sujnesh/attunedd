@@ -55,6 +55,11 @@
       <% end %>
     </div>
 
+    <!-- Quick Log (natural language input) -->
+    <% if @workout_log.in_progress? %>
+      <%= render "workout_logs/natural_input", workout_log: @workout_log %>
+    <% end %>
+
     <!-- Add Exercise (exercise autocomplete) -->
     <% if @workout_log.in_progress? %>
       <%= render "workout_logs/exercise_picker",

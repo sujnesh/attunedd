@@ -20,7 +20,7 @@
   <div>
     <label class="mb-2 block text-sm font-medium text-neutral-300">Training Type</label>
     <div class="grid grid-cols-3 gap-2">
-      <% WorkoutPreference.training_types.keys.each do |type| %>
+      <% WorkoutPreference.training_types.keys.reject { |t| t.in?(%w[running hybrid]) }.each do |type| %>
         <label class="relative cursor-pointer">
           <%= f.radio_button :training_type, type, class: "peer sr-only" %>
           <div class="rounded-xl border border-neutral-700 bg-neutral-900 p-3 text-center text-sm font-medium transition peer-checked:border-ivory peer-checked:bg-ivory/10 peer-checked:text-ivory hover:border-neutral-600">

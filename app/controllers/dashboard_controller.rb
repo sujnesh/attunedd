@@ -23,9 +23,14 @@ class DashboardController < ApplicationController
     @capacity_score = CapacityCalculator.for_user(current_user).capacity_score
 
     if @today_session && !@is_rest && !@today_session.rest_day?
-      engine = CoachPolicyEngine.new(current_user)
       muscles = CoachPolicyEngine.intended_muscles_from_session(@today_session.session_json)
-      @policy = engine.evaluate(intended_muscles: muscles, capacity_score: @capacity_score)
+      has_heavy = CoachPolicyEngine.session_has_heavy_neural?(@today_session.session_json)
+      @coach_decision = CoachDecisionPresenter.new(
+        user: current_user,
+        intended_muscles: muscles,
+        capacity_score: @capacity_score,
+        session_has_heavy_neural: has_heavy
+      )
     end
 
     tracker = ComplianceTracker.new(current_user)
@@ -63,8 +68,7 @@ class DashboardController < ApplicationController
   def show_guidance
     @capacity_score = CapacityCalculator.for_user(current_user).capacity_score
 
-    engine = CoachPolicyEngine.new(current_user)
-    @policy = engine.evaluate(capacity_score: @capacity_score)
+    @coach_decision = CoachDecisionPresenter.new(user: current_user, capacity_score: @capacity_score)
 
     @whoop_connected = current_user.whoop_connected?
     @latest_cycle = current_user.latest_recovery

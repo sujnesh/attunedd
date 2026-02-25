@@ -26,11 +26,16 @@ Rails.application.routes.draw do
       patch :complete
       patch :abandon
     end
-    resources :sets, only: [:create], controller: "workout_log_sets"
+    resources :sets, only: [:create], controller: "workout_log_sets" do
+      collection do
+        post :parse
+      end
+    end
   end
 
   resources :custom_exercises, only: [:create]
-  resources :exercise_swaps, only: [:index]
+
+  post :interpret_input, to: "input_interpretation#create"
 
   get "up" => "rails/health#show", as: :rails_health_check
 end

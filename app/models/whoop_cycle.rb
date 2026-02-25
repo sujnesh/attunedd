@@ -6,6 +6,8 @@ class WhoopCycle < ApplicationRecord
   scope :recent, -> { order(start_at: :desc) }
   scope :with_recovery, -> { where.not(recovery_score: nil) }
 
+  after_commit :bust_coach_decision_cache
+
   def recovery_color
     return nil unless recovery_score
 
@@ -16,5 +18,11 @@ class WhoopCycle < ApplicationRecord
     else
       "red"
     end
+  end
+
+  private
+
+  def bust_coach_decision_cache
+    CoachDecisionPresenter.bust_cache(user)
   end
 end

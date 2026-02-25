@@ -12,3 +12,12 @@ application.register("set-form", SetFormController)
 
 import ExerciseSearchController from "./exercise_search_controller"
 application.register("exercise-search", ExerciseSearchController)
+
+import NaturalInputController from "./natural_input_controller"
+application.register("natural-input", NaturalInputController)
+
+import NaturalInputConfirmController from "./natural_input_confirm_controller"
+application.register("natural-input-confirm", NaturalInputConfirmController)
+
+import InputInterpreterController from "./input_interpreter_controller"
+application.register("input-interpreter", InputInterpreterController)

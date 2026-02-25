@@ -101,6 +101,7 @@ class WorkoutLogsController < ApplicationController
     # Return existing in-progress free-form log if one exists
     existing = current_user.workout_logs.in_progress.where(planned_session_id: nil).first
     if existing
+      persist_policy!(existing)
       redirect_to workout_log_path(existing) and return
     end
 

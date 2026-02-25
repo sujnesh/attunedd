@@ -1,8 +1,11 @@
 module LLM
+  class ConfigurationError < StandardError; end
+
   class Client
     MODEL = "gpt-4o-mini"
 
-    def initialize(api_key: ENV.fetch("OPENAI_API_KEY"))
+    def initialize(api_key: ENV.fetch("OPENAI_API_KEY", nil))
+      raise ConfigurationError, "OPENAI_API_KEY is not set" if api_key.blank?
       @client = OpenAI::Client.new(access_token: api_key)
     end
 

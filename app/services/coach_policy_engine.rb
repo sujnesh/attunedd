@@ -147,21 +147,23 @@ class CoachPolicyEngine
     return avg if avg > 0
 
     plan = @user.active_plan
-    return 5000.0 unless plan&.plan_json
+    return 0.0 unless plan&.plan_json
 
     plan.plan_json.sum { |t| StressCalculator.planned_stress(t) }
   end
 
+  def compliance_breakdown
+    @compliance_breakdown ||= ComplianceTracker.new(@user).breakdown
+  end
+
   def overtrained_muscles(intended_muscles)
-    tracker = ComplianceTracker.new(@user)
-    breakdown = tracker.breakdown
-    breakdown.select { |b| intended_muscles.include?(b[:muscle]) && b[:ratio] >= 1.2 }
-             .map { |b| b[:muscle] }
+    compliance_breakdown
+      .select { |b| intended_muscles.include?(b[:muscle]) && b[:ratio] >= 1.2 }
+      .map { |b| b[:muscle] }
   end
 
   def muscles_with_major_deficit
-    tracker = ComplianceTracker.new(@user)
-    tracker.breakdown
+    compliance_breakdown
       .select { |b| b[:target] > 0 && b[:ratio] < 0.5 }
       .map { |b| b[:muscle] }
   end
