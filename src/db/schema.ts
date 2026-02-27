@@ -1,4 +1,4 @@
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 3;
 
 export const CREATE_WORKOUT_LOGS = `
   CREATE TABLE IF NOT EXISTS workout_logs (
@@ -45,14 +45,15 @@ export const CREATE_EXTERNAL_ACTIVITIES = `
     local_id INTEGER PRIMARY KEY AUTOINCREMENT,
     server_id TEXT,
     source TEXT NOT NULL,
-    activity_type TEXT NOT NULL,
-    started_at TEXT NOT NULL,
-    ended_at TEXT NOT NULL,
-    strain REAL,
-    average_hr REAL,
-    max_hr REAL,
-    calories REAL,
-    external_id TEXT,
+    activity_hash TEXT NOT NULL UNIQUE,
+    start_time INTEGER NOT NULL,
+    duration_minutes REAL NOT NULL,
+    distance_m REAL,
+    avg_hr REAL,
+    derived_zone INTEGER NOT NULL DEFAULT 2,
+    computed_asu REAL NOT NULL DEFAULT 0.0,
+    raw_json TEXT NOT NULL,
+    synced_flag INTEGER NOT NULL DEFAULT 0,
     updated_at TEXT NOT NULL,
     created_at TEXT NOT NULL
   );
@@ -82,6 +83,7 @@ export const CREATE_SYNC_QUEUE = `
     device_id TEXT NOT NULL,
     app_version TEXT NOT NULL,
     retry_count INTEGER DEFAULT 0,
+    external_activity_hash TEXT,
     created_at TEXT NOT NULL
   );
 `;
@@ -99,7 +101,9 @@ export const CREATE_INDEXES = [
   'CREATE INDEX IF NOT EXISTS idx_exercise_sets_workout ON exercise_sets(workout_log_local_id);',
   'CREATE INDEX IF NOT EXISTS idx_exercise_sets_server_id ON exercise_sets(server_id);',
   'CREATE INDEX IF NOT EXISTS idx_sync_queue_created ON sync_queue(created_at);',
-  'CREATE INDEX IF NOT EXISTS idx_external_activities_external_id ON external_activities(external_id);',
+  'CREATE INDEX IF NOT EXISTS idx_sync_queue_activity_hash ON sync_queue(external_activity_hash);',
+  'CREATE INDEX IF NOT EXISTS idx_external_activities_hash ON external_activities(activity_hash);',
+  'CREATE INDEX IF NOT EXISTS idx_external_activities_synced ON external_activities(synced_flag);',
 ];
 
 export const ALL_TABLES = [

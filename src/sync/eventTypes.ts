@@ -44,6 +44,10 @@ export interface IngestExternalActivityPayload {
   max_hr: number | null;
   calories: number | null;
   external_id: string;
+  external_activity_hash: string;
+  derived_zone?: number;
+  computed_asu?: number;
+  duration_minutes?: number;
 }
 
 export type EventPayload =

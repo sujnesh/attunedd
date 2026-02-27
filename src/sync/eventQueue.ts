@@ -1,5 +1,6 @@
 import { executeSql, nowISO } from '../db/database';
-import type { SyncEvent } from './eventTypes';
+import type { SyncEvent, IngestExternalActivityPayload } from './eventTypes';
+import { EVENT_TYPES } from './eventTypes';
 
 export interface QueuedEvent {
   local_id: number;
@@ -9,19 +10,26 @@ export interface QueuedEvent {
   device_id: string;
   app_version: string;
   retry_count: number;
+  external_activity_hash: string | null;
   created_at: string;
 }
 
 export async function enqueueEvent(event: SyncEvent): Promise<void> {
+  const externalActivityHash =
+    event.type === EVENT_TYPES.INGEST_EXTERNAL_ACTIVITY
+      ? (event.payload as IngestExternalActivityPayload).external_activity_hash
+      : null;
+
   await executeSql(
-    `INSERT INTO sync_queue (event_id, type, payload, device_id, app_version, retry_count, created_at)
-     VALUES (?, ?, ?, ?, ?, 0, ?);`,
+    `INSERT INTO sync_queue (event_id, type, payload, device_id, app_version, retry_count, external_activity_hash, created_at)
+     VALUES (?, ?, ?, ?, ?, 0, ?, ?);`,
     [
       event.id,
       event.type,
       JSON.stringify(event.payload),
       event.device_id,
       event.app_version,
+      externalActivityHash,
       nowISO(),
     ]
   );
@@ -29,7 +37,7 @@ export async function enqueueEvent(event: SyncEvent): Promise<void> {
 
 export async function getPendingEvents(): Promise<QueuedEvent[]> {
   const [results] = await executeSql(
-    `SELECT local_id, event_id, type, payload, device_id, app_version, retry_count, created_at
+    `SELECT local_id, event_id, type, payload, device_id, app_version, retry_count, external_activity_hash, created_at
      FROM sync_queue
      ORDER BY created_at ASC;`
   );
