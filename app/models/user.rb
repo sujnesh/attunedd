@@ -12,6 +12,7 @@ class User < ApplicationRecord
   has_many :whoop_workouts, dependent: :destroy
   has_many :workout_logs, dependent: :destroy
   has_many :custom_exercises, dependent: :destroy
+  has_many :mobile_events, dependent: :destroy
 
   def active_plan
     plans.find_by(active: true)

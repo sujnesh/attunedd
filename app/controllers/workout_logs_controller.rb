@@ -18,6 +18,7 @@ class WorkoutLogsController < ApplicationController
   end
 
   def show
+    @snapshot = WorkoutSnapshotSerializer.call(@workout_log)
     @free_form = @workout_log.planned_session.nil?
 
     if @free_form
@@ -29,10 +30,6 @@ class WorkoutLogsController < ApplicationController
       @exercise_set_logs = @workout_log.exercise_set_logs.order(:exercise_name, :set_number)
       @feedback = nil
     end
-
-    @policy_score = @workout_log.projected_adaptation_score
-    @risk_band = @workout_log.risk_band
-    @policy_reasons = @workout_log.policy_reasons || []
   end
 
   def complete
@@ -40,11 +37,7 @@ class WorkoutLogsController < ApplicationController
       service = SessionControllerService.new(current_user, @workout_log.planned_session)
       service.complete_workout(@workout_log)
     else
-      @workout_log.update!(
-        actual_stress: @workout_log.cumulative_stress,
-        completed_at: Time.current,
-        status: :completed
-      )
+      FreeFormSessionService.new(current_user).complete_workout(@workout_log)
     end
 
     redirect_to authenticated_root_path, notice: "Workout completed!"
@@ -98,29 +91,7 @@ class WorkoutLogsController < ApplicationController
   end
 
   def start_free
-    # Return existing in-progress free-form log if one exists
-    existing = current_user.workout_logs.in_progress.where(planned_session_id: nil).first
-    if existing
-      persist_policy!(existing)
-      redirect_to workout_log_path(existing) and return
-    end
-
-    capacity = CapacityCalculator.for_user(current_user).capacity_score
-    service = FreeFormSessionService.new(current_user)
-    allowed = service.compute_allowed_stress(capacity)
-
-    workout_log = current_user.workout_logs.create!(
-      planned_session: nil,
-      status: :in_progress,
-      started_at: Time.current,
-      coaching_mode: "free_form",
-      planned_stress: allowed,
-      allowed_stress: allowed,
-      actual_stress: 0.0,
-      capacity_score: capacity
-    )
-
-    persist_policy!(workout_log)
+    workout_log = FreeFormSessionService.new(current_user).start_workout
 
     session[:free_form_muscle_filter] = params[:muscle] if params[:muscle].present?
 

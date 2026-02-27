@@ -74,6 +74,7 @@ RSpec.describe ProjectionEngine do
       it "projects rest" do
         # Create completed workouts that satisfy all targets
         ps = create(:planned_session, plan: plan)
+        create(:workout_log, :completed, user: user, planned_session: ps, completed_at: 10.days.ago)
         wl = create(:workout_log, :completed, user: user, planned_session: ps)
 
         targets = WeeklyTargets.for(training_type: "bodybuilding", primary_goal: "hypertrophy")

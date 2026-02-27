@@ -37,5 +37,7 @@ Rails.application.routes.draw do
 
   post :interpret_input, to: "input_interpretation#create"
 
+  post "/mobile/events", to: "mobile/events#create"
+
   get "up" => "rails/health#show", as: :rails_health_check
 end

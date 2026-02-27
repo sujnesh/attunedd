@@ -6,6 +6,7 @@ class WorkoutLog < ApplicationRecord
   enum :status, { in_progress: 0, completed: 1, abandoned: 2 }
 
   validates :started_at, presence: true
+  validates :mobile_local_id, uniqueness: { scope: :user_id }, allow_nil: true
 
   scope :recent, -> { order(started_at: :desc) }
   scope :completed_in_range, ->(range) { completed.where(completed_at: range) }

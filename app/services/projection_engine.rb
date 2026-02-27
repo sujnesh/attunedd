@@ -38,8 +38,8 @@ class ProjectionEngine
     deficits = compute_current_deficits(tracker)
     recently_trained = recently_trained_muscles
     capacity = current_capacity
-    rolling_stress = current_rolling_stress
-    stress_baseline = current_stress_baseline
+    total_7_asu = AttuneddStrainCalculator.total_asu(user: @user, days: 7)
+    total_14_asu = AttuneddStrainCalculator.total_asu(user: @user, days: 14)
 
     # If today is a training session, simulate its completion
     unless rest_session?(@today_recommendation.session_type)
@@ -54,8 +54,13 @@ class ProjectionEngine
       # Add today's muscles to recently trained
       recently_trained = recently_trained | today_muscles.to_set
 
-      # Add today's planned stress to rolling stress
-      rolling_stress += StressCalculator.planned_stress(@today_recommendation.session_json)
+      # Add today's projected ASU to rolling totals
+      today_asu = AttuneddStrainCalculator.strength_asu(
+        user: @user,
+        raw_strength_stress: StressCalculator.planned_stress(@today_recommendation.session_json)
+      )
+      total_7_asu += today_asu
+      total_14_asu += today_asu
     end
 
     # Project capacity dampened toward neutral
@@ -65,8 +70,8 @@ class ProjectionEngine
       deficits: deficits,
       recently_trained: recently_trained,
       capacity: projected_capacity,
-      rolling_stress: rolling_stress,
-      stress_baseline: stress_baseline
+      total_7_asu: total_7_asu,
+      total_14_asu: total_14_asu
     }
   end
 
@@ -106,8 +111,10 @@ class ProjectionEngine
     # Add projected muscles to recently trained
     state[:recently_trained] = state[:recently_trained] | projection.primary_muscles.to_set
 
-    # Add approximate stress (use a moderate estimate)
-    state[:rolling_stress] += 50.0
+    # Add approximate ASU for a moderate session
+    moderate_asu = AttuneddStrainCalculator.strength_asu(user: @user, raw_strength_stress: 50.0)
+    state[:total_7_asu] += moderate_asu
+    state[:total_14_asu] += moderate_asu
 
     # Dampen capacity further toward neutral
     state[:capacity] = (0.7 * state[:capacity] + 0.3 * 1.0).clamp(0.85, 1.1)
@@ -122,9 +129,10 @@ class ProjectionEngine
       return { type: type, reason: "Projected low capacity (#{(state[:capacity] * 100).round}%)" }
     end
 
-    # Rolling stress spike
-    baseline = state[:stress_baseline]
-    if baseline > 0 && (state[:rolling_stress] / baseline) > 1.25
+    # Rolling strain spike (ASU-based)
+    avg_7 = state[:total_7_asu] / 7.0
+    avg_14 = state[:total_14_asu] / 14.0
+    if avg_14 > 0 && (avg_7 / avg_14) > 1.25
       return { type: "active_recovery", reason: "Projected training stress above baseline" }
     end
 
@@ -245,25 +253,6 @@ class ProjectionEngine
     CapacityCalculator.for_user(@user).capacity_score
   end
 
-  def current_rolling_stress
-    @user.workout_logs
-      .completed
-      .where(completed_at: 7.days.ago..)
-      .sum(:actual_stress)
-  end
-
-  def current_stress_baseline
-    past_stress = @user.workout_logs
-      .completed
-      .where(completed_at: 5.weeks.ago..1.week.ago)
-      .sum(:actual_stress)
-
-    avg = past_stress / 4.0
-    return avg if avg > 0
-
-    # Fallback: sum planned_stress across all plan_json templates
-    @plan.plan_json.sum { |template| StressCalculator.planned_stress(template) }
-  end
 
   def today_main_muscles
     session_json = @today_recommendation.session_json

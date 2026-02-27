@@ -1,13 +1,14 @@
 class CapacityCalculator
   def self.for_user(user)
     biometrics = BiometricAggregator.new(user).biometrics
-    new(**biometrics)
+    new(**biometrics, rolling_strain_ratio: AttuneddStrainCalculator.rolling_strain_ratio(user: user))
   end
 
-  def initialize(readiness_score: 2.0 / 3.0, recent_load_ratio: 1.0, readiness_trend: 1.0)
+  def initialize(readiness_score: 2.0 / 3.0, recent_load_ratio: 1.0, readiness_trend: 1.0, rolling_strain_ratio: nil)
     @readiness_score = readiness_score
     @recent_load_ratio = recent_load_ratio
     @readiness_trend = readiness_trend
+    @rolling_strain_ratio = rolling_strain_ratio
   end
 
   def capacity_score
@@ -23,7 +24,7 @@ class CapacityCalculator
   end
 
   def load_modifier
-    ratio = @recent_load_ratio
+    ratio = @rolling_strain_ratio || @recent_load_ratio
 
     if ratio > 1.3
       0.8

@@ -49,6 +49,7 @@ RSpec.describe CoachPolicyEngine do
     context "recently trained muscles" do
       it "applies -10 penalty when intended muscle trained within 48h" do
         ps = create(:planned_session, plan: plan)
+        create(:workout_log, :completed, user: user, planned_session: ps, completed_at: 10.days.ago)
         wl = create(:workout_log, :completed, user: user, planned_session: ps, completed_at: 1.day.ago)
         create(:exercise_set_log, workout_log: wl, muscle_group: "chest", exercise_name: "Bench Press", set_number: 1)
 
@@ -62,6 +63,7 @@ RSpec.describe CoachPolicyEngine do
     context "heavy neural 48h" do
       it "applies -12 penalty when heavy neural lift done within 48h" do
         ps = create(:planned_session, plan: plan)
+        create(:workout_log, :completed, user: user, planned_session: ps, completed_at: 10.days.ago)
         wl = create(:workout_log, :completed, user: user, planned_session: ps, completed_at: 1.day.ago)
         create(:exercise_set_log, workout_log: wl, exercise_name: "Barbell Back Squat", muscle_group: "quads", set_number: 1)
 
@@ -84,8 +86,8 @@ RSpec.describe CoachPolicyEngine do
     context "rolling stress" do
       before do
         ps = create(:planned_session, plan: plan)
-        # Create baseline (weeks -2 through -5, safely within range)
-        [10, 17, 24, 31].each do |days|
+        # Create baseline logs within 4-week window (but outside 7 days for ASU ratio)
+        [10, 17, 24].each do |days|
           create(:workout_log, :completed, user: user, planned_session: ps,
                  actual_stress: 1000.0, completed_at: days.days.ago)
         end
@@ -93,9 +95,9 @@ RSpec.describe CoachPolicyEngine do
 
       it "applies -8 penalty when stress > 1.15x baseline" do
         ps = create(:planned_session, plan: plan)
-        # Baseline avg = 4000/4 = 1000. 1200/1000 = 1.2 (> 1.15, < 1.25)
+        # ASU ratio = 2 * 1500 / (1500 + 1000) = 1.20 (> 1.15, < 1.25)
         create(:workout_log, :completed, user: user, planned_session: ps,
-               actual_stress: 1200.0, completed_at: 1.day.ago)
+               actual_stress: 1500.0, completed_at: 1.day.ago)
 
         result = subject.evaluate
 
@@ -105,9 +107,9 @@ RSpec.describe CoachPolicyEngine do
 
       it "applies -15 penalty when stress > 1.25x baseline" do
         ps = create(:planned_session, plan: plan)
-        # 1300/1000 = 1.3 (> 1.25)
+        # ASU ratio = 2 * 2000 / (2000 + 1000) = 1.33 (> 1.25)
         create(:workout_log, :completed, user: user, planned_session: ps,
-               actual_stress: 1300.0, completed_at: 1.day.ago)
+               actual_stress: 2000.0, completed_at: 1.day.ago)
 
         result = subject.evaluate
 

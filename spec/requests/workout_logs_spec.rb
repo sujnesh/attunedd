@@ -21,6 +21,9 @@ RSpec.describe "WorkoutLogs", type: :request do
     it "uses average of recent sessions for stress budget" do
       plan = create(:plan, user: user)
       ps = create(:planned_session, plan: plan)
+      # Baseline logs in 8-14d window keep ASU ratio at 1.0 (same average = 4000)
+      create(:workout_log, :completed, user: user, planned_session: ps, actual_stress: 4000.0, completed_at: 9.days.ago)
+      create(:workout_log, :completed, user: user, planned_session: ps, actual_stress: 4000.0, completed_at: 10.days.ago)
       create(:workout_log, :completed, user: user, planned_session: ps, actual_stress: 3000.0, completed_at: 2.days.ago)
 
       ps2 = create(:planned_session, plan: plan, date: 1.day.ago)

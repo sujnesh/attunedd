@@ -42,6 +42,7 @@ RSpec.describe RecommendationEngine do
     it "prioritizes high-deficit muscle groups" do
       # Create completed workouts heavily training chest but not back
       ps = create(:planned_session, plan: plan)
+      create(:workout_log, :completed, user: user, planned_session: ps, completed_at: 10.days.ago)
       wl = create(:workout_log, :completed, user: user, planned_session: ps)
       12.times do |i|
         create(:exercise_set_log, workout_log: wl, exercise_name: "Bench Press",
@@ -100,6 +101,7 @@ RSpec.describe RecommendationEngine do
 
       it "returns full_rest when all major muscle targets met" do
         ps = create(:planned_session, plan: plan)
+        create(:workout_log, :completed, user: user, planned_session: ps, completed_at: 10.days.ago)
         wl = create(:workout_log, :completed, user: user, planned_session: ps)
 
         targets = WeeklyTargets.for(training_type: "bodybuilding", primary_goal: "hypertrophy")

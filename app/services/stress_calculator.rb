@@ -2,10 +2,10 @@ class StressCalculator
   CARDIO_TYPES = %w[zone2_run intervals tempo long_run].freeze
 
   ZONE_INTENSITY = {
-    "Zone 2" => 1.0,
-    "Zone 3" => 1.4,
-    "Zone 4" => 1.8,
-    "Zone 5" => 1.8
+    2 => 1.0,
+    3 => 1.4,
+    4 => 1.8,
+    5 => 1.8
   }.freeze
 
   # Stress for a single set: weight × reps × fatigue modifier
@@ -59,14 +59,24 @@ class StressCalculator
     session_json["blocks"]&.each do |block|
       block["exercises"]&.each do |ex|
         duration = ex["duration_minutes"].to_f
-        zone = ex["zone"].to_s
-        intensity = ZONE_INTENSITY[zone] || 1.0
+        intensity = ZONE_INTENSITY[normalize_zone(ex["zone"])] || 1.0
 
         total += duration * intensity
       end
     end
 
     total
+  end
+
+  private_class_method def self.normalize_zone(zone)
+    case zone
+    when Integer
+      zone
+    when String
+      zone.scan(/\d+/).first.to_i
+    else
+      0
+    end
   end
 
   private_class_method def self.midpoint_reps(rep_range)

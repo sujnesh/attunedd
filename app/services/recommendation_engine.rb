@@ -136,32 +136,7 @@ class RecommendationEngine
   end
 
   def rolling_stress_ratio
-    baseline = stress_baseline
-    return 1.0 if baseline.zero?
-
-    current_week_stress = @user.workout_logs
-      .completed
-      .where(completed_at: 7.days.ago..)
-      .sum(:actual_stress)
-
-    current_week_stress / baseline
-  end
-
-  def stress_baseline
-    # Average weekly actual_stress over weeks -2 through -5
-    past_stress = @user.workout_logs
-      .completed
-      .where(completed_at: 5.weeks.ago..1.week.ago)
-      .sum(:actual_stress)
-
-    weeks_counted = 4.0
-    avg = past_stress / weeks_counted
-    return avg if avg > 0
-
-    # Fallback: sum planned_stress across all 7 plan_json templates
-    @plan.plan_json.sum do |template|
-      StressCalculator.planned_stress(template)
-    end
+    AttuneddStrainCalculator.rolling_strain_ratio(user: @user)
   end
 
   def all_targets_met?

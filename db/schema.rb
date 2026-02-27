@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_02_25_150813) do
+ActiveRecord::Schema[8.1].define(version: 2026_02_26_110803) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -45,6 +45,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_25_150813) do
     t.index ["muscle_group"], name: "index_exercise_set_logs_on_muscle_group"
     t.index ["workout_log_id", "exercise_name", "set_number"], name: "idx_set_logs_on_workout_exercise_set"
     t.index ["workout_log_id"], name: "index_exercise_set_logs_on_workout_log_id"
+  end
+
+  create_table "mobile_events", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "device_id"
+    t.string "event_id", null: false
+    t.string "event_type", null: false
+    t.jsonb "payload"
+    t.datetime "processed_at"
+    t.jsonb "response_snapshot"
+    t.integer "sync_version"
+    t.datetime "updated_at", null: false
+    t.bigint "user_id", null: false
+    t.index ["user_id", "event_id"], name: "index_mobile_events_on_user_id_and_event_id", unique: true
+    t.index ["user_id"], name: "index_mobile_events_on_user_id"
   end
 
   create_table "plan_adjustments", force: :cascade do |t|
@@ -91,6 +106,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_25_150813) do
     t.datetime "remember_created_at"
     t.datetime "reset_password_sent_at"
     t.string "reset_password_token"
+    t.integer "sync_version", default: 0, null: false
     t.integer "training_mode", default: 0, null: false
     t.datetime "updated_at", null: false
     t.index ["email"], name: "index_users_on_email", unique: true
@@ -176,6 +192,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_25_150813) do
     t.string "coaching_mode"
     t.datetime "completed_at"
     t.datetime "created_at", null: false
+    t.string "mobile_local_id"
     t.integer "override_count_snapshot"
     t.boolean "override_flag", default: false, null: false
     t.text "override_reason"
@@ -193,6 +210,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_25_150813) do
     t.datetime "updated_at", null: false
     t.bigint "user_id", null: false
     t.index ["planned_session_id"], name: "index_workout_logs_on_planned_session_id"
+    t.index ["user_id", "mobile_local_id"], name: "index_workout_logs_on_user_id_and_mobile_local_id", unique: true, where: "(mobile_local_id IS NOT NULL)"
     t.index ["user_id", "planned_session_id"], name: "index_workout_logs_on_user_id_and_planned_session_id"
     t.index ["user_id", "status"], name: "index_workout_logs_on_user_id_and_status"
     t.index ["user_id"], name: "index_workout_logs_on_user_id"
@@ -214,6 +232,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_25_150813) do
 
   add_foreign_key "custom_exercises", "users"
   add_foreign_key "exercise_set_logs", "workout_logs"
+  add_foreign_key "mobile_events", "users"
   add_foreign_key "plan_adjustments", "plans"
   add_foreign_key "planned_sessions", "plans"
   add_foreign_key "plans", "users"

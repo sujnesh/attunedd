@@ -5,9 +5,103 @@ class FreeFormSessionService
     @user = user
   end
 
-  # Returns a stress budget scaled by current capacity.
-  # Uses the average actual_stress from completed sessions in the last 14 days,
-  # or DEFAULT_STRESS_BUDGET if no history exists.
+  def start_workout
+    existing = @user.workout_logs.in_progress.where(planned_session_id: nil).first
+    if existing
+      persist_policy!(existing)
+      return existing
+    end
+
+    capacity = CapacityCalculator.for_user(@user).capacity_score
+    allowed = compute_allowed_stress(capacity)
+
+    workout_log = @user.workout_logs.create!(
+      planned_session: nil,
+      status: :in_progress,
+      started_at: Time.current,
+      coaching_mode: "free_form",
+      planned_stress: allowed,
+      allowed_stress: allowed,
+      actual_stress: 0.0,
+      capacity_score: capacity
+    )
+
+    persist_policy!(workout_log)
+    workout_log
+  end
+
+  def log_set(workout_log, exercise_name:, set_number:, weight:, reps:, rpe:, confirm_override: false)
+    reps = reps.to_i
+    rpe = rpe.to_f
+    rpe = 7.0 if rpe.zero?
+    set_number = set_number.to_i
+
+    # Policy cap enforcement
+    violation = PolicyEnforcer.check(
+      workout_log: workout_log, exercise_name: exercise_name,
+      rpe: rpe, confirm_override: confirm_override
+    )
+
+    if violation
+      swaps = violation.type == :heavy_neural_block ?
+        ExerciseCatalog.compatible_swaps(exercise_name).first(3).map(&:name) : []
+      return {
+        set_log: nil, violation: violation,
+        feedback: { type: :blocked, message: violation.message, suggestions: swaps }
+      }
+    end
+
+    # Record override
+    if confirm_override
+      workout_log.increment!(:session_override_count)
+      workout_log.update!(override_type: "set_override", override_timestamp: Time.current)
+    end
+
+    # Compute stress
+    stress = if weight.present? && weight.to_f > 0
+      StressCalculator.set_stress(weight: weight, reps: reps, rpe: rpe)
+    else
+      reps * rpe
+    end
+
+    # Lookup catalog entry
+    entry = ExerciseCatalog.lookup_for_user(exercise_name, @user)
+
+    # Create set
+    set_log = workout_log.exercise_set_logs.create!(
+      exercise_name: exercise_name,
+      set_number: set_number,
+      weight: weight.present? ? weight.to_f : nil,
+      reps: reps,
+      rpe: rpe,
+      stress_units: stress,
+      muscle_group: entry&.primary_muscle,
+      movement_pattern: entry&.movement_pattern,
+      cap_override: confirm_override
+    )
+
+    # Update running total
+    workout_log.update!(actual_stress: workout_log.cumulative_stress)
+
+    # Fatigue detection + feedback
+    workout_log.reload
+    fatigue = detect_fatigue(workout_log, exercise_name)
+    feedback = fatigue || generate_feedback(workout_log, rpe)
+
+    # Re-evaluate policy if needed
+    maybe_reevaluate_policy(workout_log, fatigue_detected: fatigue.present?)
+
+    { set_log: set_log, feedback: feedback }
+  end
+
+  def complete_workout(workout_log)
+    workout_log.update!(
+      actual_stress: workout_log.cumulative_stress,
+      completed_at: Time.current,
+      status: :completed
+    )
+  end
+
   def compute_allowed_stress(capacity)
     recent_logs = @user.workout_logs.completed.where(completed_at: 14.days.ago..)
     base = if recent_logs.any?
@@ -18,7 +112,6 @@ class FreeFormSessionService
     base * capacity
   end
 
-  # Same ratio-based + RPE-based feedback thresholds as SessionControllerService#generate_feedback
   def generate_feedback(workout_log, rpe)
     ratio = workout_log.stress_ratio
     rpe = rpe.to_f
@@ -36,7 +129,6 @@ class FreeFormSessionService
     end
   end
 
-  # Detects fatigue: 2 consecutive sets of the same exercise with RPE >= 9 AND reps decreasing
   def detect_fatigue(workout_log, exercise_name)
     recent_sets = workout_log.exercise_set_logs
       .where(exercise_name: exercise_name)
@@ -46,14 +138,53 @@ class FreeFormSessionService
 
     return nil if recent_sets.size < 2
 
-    # Both sets must have RPE >= 9
     both_high_rpe = recent_sets.all? { |s| s.rpe >= 9 }
     return nil unless both_high_rpe
 
-    # Reps must be decreasing (more recent set has fewer reps)
-    newer, older = recent_sets # desc order: newer first
+    newer, older = recent_sets
     return nil unless newer.reps < older.reps
 
     { type: :caution, message: "Fatigue detected on #{exercise_name}. Consider reducing weight or moving to the next exercise.", suggestions: ["Reduce weight by 10-15%", "Move to the next exercise"] }
+  end
+
+  private
+
+  def persist_policy!(workout_log)
+    engine = CoachPolicyEngine.new(@user)
+    capacity = workout_log.capacity_score || 1.0
+
+    policy = engine.evaluate(
+      intended_muscles: [],
+      capacity_score: capacity,
+      session_has_heavy_neural: false
+    )
+
+    workout_log.update!(
+      projected_adaptation_score: policy.projected_adaptation_score,
+      risk_band: policy.risk_band.to_s,
+      policy_reasons: policy.reasons,
+      policy_caps: policy.suggested_caps,
+      override_count_snapshot: @user.workout_logs.where(override_flag: true, started_at: 14.days.ago..).count
+    )
+  end
+
+  def maybe_reevaluate_policy(workout_log, fatigue_detected:)
+    return unless fatigue_detected || workout_log.stress_ratio > 0.85
+
+    engine = CoachPolicyEngine.new(@user)
+    logged_muscles = workout_log.exercise_set_logs.where.not(muscle_group: nil).distinct.pluck(:muscle_group)
+
+    policy = engine.evaluate(
+      intended_muscles: logged_muscles,
+      capacity_score: workout_log.capacity_score || 1.0,
+      fatigue_state: fatigue_detected
+    )
+
+    workout_log.update!(
+      projected_adaptation_score: policy.projected_adaptation_score,
+      risk_band: policy.risk_band.to_s,
+      policy_reasons: policy.reasons,
+      policy_caps: policy.suggested_caps
+    )
   end
 end

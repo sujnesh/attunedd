@@ -132,24 +132,7 @@ class CoachPolicyEngine
   end
 
   def rolling_stress_ratio
-    baseline = stress_baseline
-    return 1.0 if baseline.zero?
-
-    current = @user.workout_logs.completed
-      .where(completed_at: 7.days.ago..).sum(:actual_stress)
-    current / baseline
-  end
-
-  def stress_baseline
-    past = @user.workout_logs.completed
-      .where(completed_at: 5.weeks.ago..1.week.ago).sum(:actual_stress)
-    avg = past / 4.0
-    return avg if avg > 0
-
-    plan = @user.active_plan
-    return 0.0 unless plan&.plan_json
-
-    plan.plan_json.sum { |t| StressCalculator.planned_stress(t) }
+    AttuneddStrainCalculator.rolling_strain_ratio(user: @user)
   end
 
   def compliance_breakdown
