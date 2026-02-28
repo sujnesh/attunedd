@@ -13,6 +13,9 @@ Rails.application.routes.draw do
     # Onboarding
     post "onboarding/preferences", to: "onboarding#create"
 
+    # Profile
+    get "profile", to: "profile#show"
+
     # Plans
     get "plans/current", to: "plans#current"
 
