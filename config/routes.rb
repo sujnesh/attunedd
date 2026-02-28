@@ -43,6 +43,9 @@ Rails.application.routes.draw do
     post "auth/register", to: "auth#register"
     post "auth/login", to: "auth#login"
     post "mobile/events", to: "mobile/events#create"
+    post "interpret_input", to: "input_interpretation#create"
+    resources :custom_exercises, only: [:create]
+    resources :exercise_swaps, only: [:index]
   end
 
   get "up" => "rails/health#show", as: :rails_health_check
