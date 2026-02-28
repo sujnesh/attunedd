@@ -23,7 +23,8 @@ class WorkoutSnapshotSerializer
         rpe: set_log.rpe,
         stress_units: set_log.stress_units,
         muscle_group: set_log.muscle_group,
-        movement_pattern: set_log.movement_pattern
+        movement_pattern: set_log.movement_pattern,
+        cap_override: set_log.cap_override || false
       }
     end
   end

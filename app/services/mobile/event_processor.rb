@@ -147,21 +147,32 @@ module Mobile
     def build_response(workout_log)
       snapshot = WorkoutSnapshotSerializer.call(workout_log)
       {
-        authoritative_workout: {
-          workout_log_id: snapshot[:workout_id],
-          status: snapshot[:status],
-          actual_stress: snapshot[:actual_stress],
-          allowed_stress: snapshot[:allowed_stress],
-          coaching_mode: workout_log.coaching_mode,
-          mobile_local_id: workout_log.mobile_local_id
-        },
-        authoritative_policy: {
-          projected_adaptation_score: snapshot[:projected_adaptation_score],
-          risk_band: snapshot[:risk_band],
-          policy_caps: snapshot[:policy_caps],
-          policy_reasons: workout_log.policy_reasons,
-          penalties: workout_log.policy_penalties,
-          raw_metrics: workout_log.raw_metrics
+        authoritative_state: {
+          workout_log: {
+            id: workout_log.id,
+            server_id: workout_log.id.to_s,
+            status: snapshot[:status],
+            actual_stress: snapshot[:actual_stress],
+            allowed_stress: snapshot[:allowed_stress],
+            planned_stress: workout_log.planned_stress || 0,
+            capacity_score: workout_log.capacity_score || 1.0,
+            coaching_mode: workout_log.coaching_mode,
+            override_flag: workout_log.override_flag || false,
+            started_at: workout_log.started_at&.iso8601,
+            completed_at: workout_log.completed_at&.iso8601,
+            mobile_local_id: workout_log.mobile_local_id
+          },
+          exercise_sets: (snapshot[:exercise_set_logs] || []).map { |s|
+            s.merge(cap_override: s[:cap_override] || false)
+          },
+          policy_snapshot: {
+            projected_adaptation_score: snapshot[:projected_adaptation_score],
+            risk_band: snapshot[:risk_band],
+            policy_caps: snapshot[:policy_caps],
+            policy_reasons: workout_log.policy_reasons || [],
+            penalties: workout_log.policy_penalties,
+            raw_metrics: workout_log.raw_metrics
+          }
         },
         override_count: workout_log.session_override_count
       }

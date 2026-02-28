@@ -57,8 +57,7 @@ module Mobile
 
           response = {
             status: "accepted",
-            authoritative_workout: result[:authoritative_workout],
-            authoritative_policy: result[:authoritative_policy],
+            authoritative_state: result[:authoritative_state],
             override_count: result[:override_count],
             sync_version: locked_user.sync_version
           }
