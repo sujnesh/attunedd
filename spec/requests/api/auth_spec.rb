@@ -1,0 +1,114 @@
+require "rails_helper"
+
+RSpec.describe "Api::Auth", type: :request do
+  describe "POST /api/auth/register" do
+    it "creates a user and returns api_token" do
+      post "/api/auth/register",
+        params: { email: "new@example.com", password: "password123", password_confirmation: "password123" }.to_json,
+        headers: { "Content-Type" => "application/json" }
+
+      expect(response).to have_http_status(:created)
+      body = JSON.parse(response.body)
+      expect(body["user"]["email"]).to eq("new@example.com")
+      expect(body["api_token"]).to be_present
+    end
+
+    it "returns 422 for duplicate email" do
+      create(:user, email: "taken@example.com")
+
+      post "/api/auth/register",
+        params: { email: "taken@example.com", password: "password123", password_confirmation: "password123" }.to_json,
+        headers: { "Content-Type" => "application/json" }
+
+      expect(response).to have_http_status(:unprocessable_content)
+      body = JSON.parse(response.body)
+      expect(body["errors"]).to include(a_string_matching(/email/i))
+    end
+
+    it "returns 422 for missing password" do
+      post "/api/auth/register",
+        params: { email: "new@example.com", password: "", password_confirmation: "" }.to_json,
+        headers: { "Content-Type" => "application/json" }
+
+      expect(response).to have_http_status(:unprocessable_content)
+      body = JSON.parse(response.body)
+      expect(body["errors"]).to include(a_string_matching(/password/i))
+    end
+
+    it "returns 422 for mismatched password confirmation" do
+      post "/api/auth/register",
+        params: { email: "new@example.com", password: "password123", password_confirmation: "different" }.to_json,
+        headers: { "Content-Type" => "application/json" }
+
+      expect(response).to have_http_status(:unprocessable_content)
+      body = JSON.parse(response.body)
+      expect(body["errors"]).to include(a_string_matching(/confirmation/i))
+    end
+  end
+
+  describe "POST /api/auth/login" do
+    let!(:user) { create(:user, email: "test@example.com", password: "password123") }
+
+    it "returns api_token on valid credentials" do
+      post "/api/auth/login",
+        params: { email: "test@example.com", password: "password123" }.to_json,
+        headers: { "Content-Type" => "application/json" }
+
+      expect(response).to have_http_status(:ok)
+      body = JSON.parse(response.body)
+      expect(body["user"]["email"]).to eq("test@example.com")
+      expect(body["api_token"]).to be_present
+    end
+
+    it "regenerates token on each login" do
+      old_token = user.api_token
+
+      post "/api/auth/login",
+        params: { email: "test@example.com", password: "password123" }.to_json,
+        headers: { "Content-Type" => "application/json" }
+
+      body = JSON.parse(response.body)
+      expect(body["api_token"]).not_to eq(old_token)
+    end
+
+    it "returns 401 for wrong password" do
+      post "/api/auth/login",
+        params: { email: "test@example.com", password: "wrongpassword" }.to_json,
+        headers: { "Content-Type" => "application/json" }
+
+      expect(response).to have_http_status(:unauthorized)
+      body = JSON.parse(response.body)
+      expect(body["error"]).to eq("Invalid email or password")
+    end
+
+    it "returns 401 for non-existent email" do
+      post "/api/auth/login",
+        params: { email: "nobody@example.com", password: "password123" }.to_json,
+        headers: { "Content-Type" => "application/json" }
+
+      expect(response).to have_http_status(:unauthorized)
+      body = JSON.parse(response.body)
+      expect(body["error"]).to eq("Invalid email or password")
+    end
+  end
+
+  describe "DELETE /api/auth/logout" do
+    let(:user) { create(:user) }
+
+    it "clears the api_token" do
+      delete "/api/auth/logout",
+        headers: { "Authorization" => "Bearer #{user.api_token}", "Content-Type" => "application/json" }
+
+      expect(response).to have_http_status(:ok)
+      expect(JSON.parse(response.body)["status"]).to eq("logged_out")
+      expect(user.reload.api_token).to be_nil
+    end
+
+    it "returns 401 without token" do
+      delete "/api/auth/logout",
+        headers: { "Content-Type" => "application/json" }
+
+      expect(response).to have_http_status(:unauthorized)
+    end
+  end
+end
