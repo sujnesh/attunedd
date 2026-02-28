@@ -10,6 +10,9 @@ Rails.application.routes.draw do
     resources :custom_exercises, only: [:create]
     resources :exercise_swaps, only: [:index]
 
+    # Onboarding
+    post "onboarding/preferences", to: "onboarding#create"
+
     # Coaching
     get "coaching/today", to: "coaching#today"
     get "coaching/projections", to: "coaching#projections"
