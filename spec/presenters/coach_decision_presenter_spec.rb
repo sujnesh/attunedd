@@ -57,7 +57,9 @@ RSpec.describe CoachDecisionPresenter do
           risk_band: :suboptimal,
           reasons: ["Capacity reduced"],
           suggested_caps: { max_rpe: 8, max_allowed_stress_pct: 85, block_heavy_neural: false, max_cardio_zone: 5 },
-          override_required: true
+          override_required: true,
+          penalties: [],
+          raw_metrics: {}
         )
       )
 
@@ -72,7 +74,9 @@ RSpec.describe CoachDecisionPresenter do
           risk_band: :high_risk,
           reasons: ["Very low capacity"],
           suggested_caps: { max_rpe: 7, max_allowed_stress_pct: 60, block_heavy_neural: true, max_cardio_zone: 3 },
-          override_required: true
+          override_required: true,
+          penalties: [],
+          raw_metrics: {}
         )
       )
 
@@ -110,7 +114,9 @@ RSpec.describe CoachDecisionPresenter do
           risk_band: :optimal,
           reasons: [],
           suggested_caps: { max_rpe: 10, max_allowed_stress_pct: 100, block_heavy_neural: false, max_cardio_zone: 5 },
-          override_required: false
+          override_required: false,
+          penalties: [],
+          raw_metrics: {}
         )
       )
 
@@ -127,7 +133,9 @@ RSpec.describe CoachDecisionPresenter do
           risk_band: :optimal,
           reasons: [],
           suggested_caps: { max_rpe: 10, max_allowed_stress_pct: 100, block_heavy_neural: false, max_cardio_zone: 5 },
-          override_required: false
+          override_required: false,
+          penalties: [],
+          raw_metrics: {}
         )
       )
 
@@ -162,7 +170,9 @@ RSpec.describe CoachDecisionPresenter do
           risk_band: :suboptimal,
           reasons: ["Capacity reduced"],
           suggested_caps: { max_rpe: 8, max_allowed_stress_pct: 85, block_heavy_neural: false, max_cardio_zone: 5 },
-          override_required: true
+          override_required: true,
+          penalties: [],
+          raw_metrics: {}
         )
       )
 
