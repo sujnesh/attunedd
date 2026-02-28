@@ -31,8 +31,10 @@ module Api
 
       @current_user = User.find_by(api_token: token)
 
-      unless @current_user
+      if @current_user.nil?
         render json: { error: "Unauthorized" }, status: :unauthorized
+      elsif !@current_user.token_valid?
+        render json: { error: "Token expired" }, status: :unauthorized
       end
     end
 

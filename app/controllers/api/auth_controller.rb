@@ -10,7 +10,13 @@ module Api
       )
 
       if user.save
-        render json: { user: { id: user.id, email: user.email }, api_token: user.api_token, has_preferences: false }, status: :created
+        token = user.issue_token!
+        render json: {
+          user: { id: user.id, email: user.email },
+          api_token: token,
+          token_expires_at: user.token_expires_at.iso8601,
+          has_preferences: false
+        }, status: :created
       else
         render json: { errors: user.errors.full_messages }, status: :unprocessable_entity
       end
@@ -20,15 +26,28 @@ module Api
       user = User.find_by(email: params[:email])
 
       if user&.valid_password?(params[:password])
-        user.regenerate_api_token
-        render json: { user: { id: user.id, email: user.email }, api_token: user.api_token, has_preferences: user.workout_preference.present? }
+        token = user.issue_token!
+        render json: {
+          user: { id: user.id, email: user.email },
+          api_token: token,
+          token_expires_at: user.token_expires_at.iso8601,
+          has_preferences: user.workout_preference.present?
+        }
       else
         render json: { error: "Invalid email or password" }, status: :unauthorized
       end
     end
 
+    def refresh
+      token = current_user.issue_token!
+      render json: {
+        api_token: token,
+        token_expires_at: current_user.token_expires_at.iso8601
+      }
+    end
+
     def logout
-      current_user.update!(api_token: nil)
+      current_user.update!(api_token: nil, token_expires_at: nil)
       render json: { status: "logged_out" }
     end
   end

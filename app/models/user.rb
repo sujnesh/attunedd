@@ -27,6 +27,18 @@ class User < ApplicationRecord
   has_many :custom_exercises, dependent: :destroy
   has_many :mobile_events, dependent: :destroy
 
+  TOKEN_LIFETIME = 7.days
+
+  def issue_token!
+    regenerate_api_token
+    update!(token_expires_at: TOKEN_LIFETIME.from_now)
+    api_token
+  end
+
+  def token_valid?
+    api_token.present? && token_expires_at.present? && token_expires_at > Time.current
+  end
+
   def active_plan
     plans.find_by(active: true)
   end

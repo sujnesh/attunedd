@@ -11,6 +11,7 @@ RSpec.describe "Api::Auth", type: :request do
       body = JSON.parse(response.body)
       expect(body["user"]["email"]).to eq("new@example.com")
       expect(body["api_token"]).to be_present
+      expect(body["token_expires_at"]).to be_present
       expect(body["has_preferences"]).to eq(false)
     end
 
@@ -126,6 +127,56 @@ RSpec.describe "Api::Auth", type: :request do
         headers: { "Content-Type" => "application/json" }
 
       expect(response).to have_http_status(:unauthorized)
+    end
+  end
+
+  describe "POST /api/auth/refresh" do
+    let(:user) { create(:user) }
+    let(:headers) { { "Authorization" => "Bearer #{user.api_token}" } }
+
+    it "returns a new token with extended expiry" do
+      old_token = user.api_token
+
+      post "/api/auth/refresh", headers: headers
+      expect(response).to have_http_status(:ok)
+
+      body = JSON.parse(response.body)
+      expect(body["api_token"]).to be_present
+      expect(body["api_token"]).not_to eq(old_token)
+      expect(body["token_expires_at"]).to be_present
+    end
+
+    it "returns 401 with expired token" do
+      user.update!(token_expires_at: 1.day.ago)
+
+      post "/api/auth/refresh", headers: headers
+      expect(response).to have_http_status(:unauthorized)
+    end
+
+    it "returns 401 without token" do
+      post "/api/auth/refresh"
+      expect(response).to have_http_status(:unauthorized)
+    end
+  end
+
+  describe "token expiry" do
+    let(:user) { create(:user) }
+
+    it "returns 401 when token is expired" do
+      user.update!(token_expires_at: 1.day.ago)
+
+      get "/api/profile",
+        headers: { "Authorization" => "Bearer #{user.api_token}" }
+
+      expect(response).to have_http_status(:unauthorized)
+      expect(JSON.parse(response.body)["error"]).to eq("Token expired")
+    end
+
+    it "allows access with valid non-expired token" do
+      get "/api/profile",
+        headers: { "Authorization" => "Bearer #{user.api_token}" }
+
+      expect(response).to have_http_status(:ok)
     end
   end
 end
