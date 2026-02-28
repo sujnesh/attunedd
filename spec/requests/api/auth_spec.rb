@@ -2,7 +2,7 @@ require "rails_helper"
 
 RSpec.describe "Api::Auth", type: :request do
   describe "POST /api/auth/register" do
-    it "creates a user and returns api_token" do
+    it "creates a user and returns api_token with has_preferences" do
       post "/api/auth/register",
         params: { email: "new@example.com", password: "password123", password_confirmation: "password123" }.to_json,
         headers: { "Content-Type" => "application/json" }
@@ -11,6 +11,7 @@ RSpec.describe "Api::Auth", type: :request do
       body = JSON.parse(response.body)
       expect(body["user"]["email"]).to eq("new@example.com")
       expect(body["api_token"]).to be_present
+      expect(body["has_preferences"]).to eq(false)
     end
 
     it "returns 422 for duplicate email" do
@@ -49,7 +50,7 @@ RSpec.describe "Api::Auth", type: :request do
   describe "POST /api/auth/login" do
     let!(:user) { create(:user, email: "test@example.com", password: "password123") }
 
-    it "returns api_token on valid credentials" do
+    it "returns api_token and has_preferences on valid credentials" do
       post "/api/auth/login",
         params: { email: "test@example.com", password: "password123" }.to_json,
         headers: { "Content-Type" => "application/json" }
@@ -58,6 +59,22 @@ RSpec.describe "Api::Auth", type: :request do
       body = JSON.parse(response.body)
       expect(body["user"]["email"]).to eq("test@example.com")
       expect(body["api_token"]).to be_present
+      expect(body["has_preferences"]).to eq(false)
+    end
+
+    it "returns has_preferences true when preferences exist" do
+      user.create_workout_preference!(
+        training_type: :bodybuilding, primary_goal: :hypertrophy,
+        experience_level: :intermediate, days_per_week: 4,
+        equipment: :gym, session_minutes: 60
+      )
+
+      post "/api/auth/login",
+        params: { email: "test@example.com", password: "password123" }.to_json,
+        headers: { "Content-Type" => "application/json" }
+
+      body = JSON.parse(response.body)
+      expect(body["has_preferences"]).to eq(true)
     end
 
     it "regenerates token on each login" do
