@@ -11,8 +11,7 @@ module Mobile
       when "COMPLETE_WORKOUT"
         processor.complete_workout
       when "OVERRIDE_SESSION"
-        # TODO
-        stub_response
+        processor.override_session
       when "INGEST_EXTERNAL_ACTIVITY"
         # TODO
         stub_response
@@ -105,6 +104,36 @@ module Mobile
       end
 
       workout_log.reload
+      build_response(workout_log)
+    end
+
+    def override_session
+      mobile_local_id = @payload[:mobile_local_id]
+      override_reason = @payload[:override_reason] || "user_requested"
+
+      plan = @user.active_plan
+      raise ArgumentError, "No active plan" unless plan
+
+      engine = RecommendationEngine.new(@user)
+      result = engine.override_rest
+
+      planned_session = plan.planned_sessions.find_or_create_by!(date: Date.current) do |session|
+        session.session_type = result.session_type
+        session.session_json = result.session_json
+      end
+
+      if planned_session.rest_day?
+        planned_session.update!(session_type: result.session_type, session_json: result.session_json)
+      end
+
+      service = SessionControllerService.new(@user, planned_session)
+      workout_log = service.start_workout_with_override
+      workout_log.update!(
+        mobile_local_id: mobile_local_id,
+        override_reason: override_reason
+      )
+      workout_log.reload
+
       build_response(workout_log)
     end
 
