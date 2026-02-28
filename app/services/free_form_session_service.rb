@@ -164,6 +164,8 @@ class FreeFormSessionService
       risk_band: policy.risk_band.to_s,
       policy_reasons: policy.reasons,
       policy_caps: policy.suggested_caps,
+      policy_penalties: policy.penalties.map(&:to_h),
+      raw_metrics: policy.raw_metrics,
       override_count_snapshot: @user.workout_logs.where(override_flag: true, started_at: 14.days.ago..).count
     )
   end
@@ -184,7 +186,9 @@ class FreeFormSessionService
       projected_adaptation_score: policy.projected_adaptation_score,
       risk_band: policy.risk_band.to_s,
       policy_reasons: policy.reasons,
-      policy_caps: policy.suggested_caps
+      policy_caps: policy.suggested_caps,
+      policy_penalties: policy.penalties.map(&:to_h),
+      raw_metrics: policy.raw_metrics
     )
   end
 end

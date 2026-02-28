@@ -159,7 +159,9 @@ module Mobile
           projected_adaptation_score: snapshot[:projected_adaptation_score],
           risk_band: snapshot[:risk_band],
           policy_caps: snapshot[:policy_caps],
-          policy_reasons: workout_log.policy_reasons
+          policy_reasons: workout_log.policy_reasons,
+          penalties: workout_log.policy_penalties,
+          raw_metrics: workout_log.raw_metrics
         },
         override_count: workout_log.session_override_count
       }

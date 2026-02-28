@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_02_26_110803) do
+ActiveRecord::Schema[8.1].define(version: 2026_02_28_074617) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -201,8 +201,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_26_110803) do
     t.bigint "planned_session_id"
     t.float "planned_stress"
     t.jsonb "policy_caps", default: {}
+    t.jsonb "policy_penalties", default: []
     t.jsonb "policy_reasons", default: []
     t.integer "projected_adaptation_score"
+    t.jsonb "raw_metrics", default: {}
     t.string "risk_band"
     t.integer "session_override_count", default: 0, null: false
     t.datetime "started_at", null: false

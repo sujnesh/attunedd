@@ -20,6 +20,8 @@ RSpec.describe "Coach Policy Integration", type: :request do
       expect(workout_log.policy_reasons).to be_an(Array)
       expect(workout_log.policy_caps).to be_a(Hash)
       expect(workout_log.override_count_snapshot).to be_a(Integer)
+      expect(workout_log.policy_penalties).to be_an(Array)
+      expect(workout_log.raw_metrics).to be_a(Hash)
     end
   end
 
@@ -32,6 +34,17 @@ RSpec.describe "Coach Policy Integration", type: :request do
       expect(workout_log.projected_adaptation_score).to be_between(0, 100)
       expect(workout_log.risk_band).to be_present
       expect(workout_log.policy_reasons).to be_an(Array)
+      expect(workout_log.policy_penalties).to be_an(Array)
+      expect(workout_log.raw_metrics).to be_a(Hash)
+      expect(workout_log.raw_metrics).to include("capacity_score", "rolling_strain_ratio")
+    end
+
+    it "persists policy_reasons matching penalties" do
+      post start_free_workout_logs_path
+
+      workout_log = WorkoutLog.last
+      penalty_reasons = workout_log.policy_penalties.map { |p| p["reason"] }
+      expect(workout_log.policy_reasons).to eq(penalty_reasons)
     end
   end
 
