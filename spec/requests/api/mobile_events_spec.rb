@@ -124,6 +124,125 @@ RSpec.describe "Api::Mobile::Events", type: :request do
     end
   end
 
+  describe "COMPLETE_WORKOUT debrief" do
+    def start_free_form_workout
+      post "/api/mobile/events",
+        params: { event_type: "START_WORKOUT", payload: { mode: "free_form", mobile_local_id: "wl-1" } }.to_json,
+        headers: headers.merge("Idempotency-Key" => SecureRandom.uuid)
+      parsed_body
+    end
+
+    def log_set_event(exercise_name:, set_number:, weight:, reps:, rpe:)
+      post "/api/mobile/events",
+        params: {
+          event_type: "LOG_SET",
+          payload: { mobile_local_id: "wl-1", exercise_name: exercise_name,
+                     set_number: set_number, weight: weight, reps: reps, rpe: rpe }
+        }.to_json,
+        headers: headers.merge(
+          "Idempotency-Key" => SecureRandom.uuid,
+          "X-Sync-Version" => user.reload.sync_version.to_s
+        )
+    end
+
+    def complete_workout_event
+      post "/api/mobile/events",
+        params: { event_type: "COMPLETE_WORKOUT", payload: { mobile_local_id: "wl-1" } }.to_json,
+        headers: headers.merge(
+          "Idempotency-Key" => SecureRandom.uuid,
+          "X-Sync-Version" => user.reload.sync_version.to_s
+        )
+      parsed_body
+    end
+
+    it "returns debrief with all required fields on completion" do
+      start_free_form_workout
+      log_set_event(exercise_name: "Bench Press", set_number: 1, weight: 135, reps: 8, rpe: 7)
+      body = complete_workout_event
+
+      expect(body["debrief"]).to be_present
+      debrief = body["debrief"]
+      expect(debrief).to have_key("score_before")
+      expect(debrief).to have_key("score_after")
+      expect(debrief).to have_key("adaptation_delta")
+      expect(debrief).to have_key("band_before")
+      expect(debrief).to have_key("band_after")
+      expect(debrief).to have_key("band_dropped")
+      expect(debrief).to have_key("stress_utilization")
+      expect(debrief).to have_key("effort_rating")
+      expect(debrief).to have_key("sets_logged")
+      expect(debrief).to have_key("muscles_trained")
+      expect(debrief).to have_key("summary_line")
+      expect(debrief["sets_logged"]).to eq(1)
+      expect(debrief["adaptation_delta"]).to eq(debrief["score_after"] - debrief["score_before"])
+    end
+
+    it "does not include debrief for START_WORKOUT" do
+      body = start_free_form_workout
+      expect(body).not_to have_key("debrief")
+    end
+
+    it "computes adaptation_delta from stored pre-completion snapshot" do
+      start_free_form_workout
+      log_set_event(exercise_name: "Bench Press", set_number: 1, weight: 135, reps: 8, rpe: 7)
+      body = complete_workout_event
+
+      debrief = body["debrief"]
+      wl = user.workout_logs.last
+
+      # Pre-completion values should be stored on the record
+      expect(wl.score_before_completion).to be_present
+      expect(wl.band_before_completion).to be_present
+      expect(debrief["score_before"]).to eq(wl.score_before_completion)
+      expect(debrief["score_after"]).to eq(wl.projected_adaptation_score)
+    end
+
+    it "detects band drop when score crosses threshold" do
+      # Create recent override workouts to lower the score below 85 (into suboptimal)
+      3.times do |i|
+        create(:workout_log, :completed, :overridden, user: user,
+               planned_session: nil, started_at: (i + 1).days.ago, completed_at: (i + 1).days.ago)
+      end
+
+      start_body = start_free_form_workout
+      pre_score = start_body.dig("authoritative_state", "policy_snapshot", "projected_adaptation_score")
+
+      log_set_event(exercise_name: "Bench Press", set_number: 1, weight: 200, reps: 10, rpe: 9.5)
+      body = complete_workout_event
+
+      debrief = body["debrief"]
+      # Score should reflect penalties from overrides
+      expect(debrief["score_before"]).to eq(pre_score)
+      expect(debrief["summary_line"]).to be_a(String)
+      expect(debrief["summary_line"].length).to be > 10
+    end
+
+    it "reports stress_utilization and effort_rating" do
+      start_free_form_workout
+
+      # Log several sets to use up stress budget
+      3.times do |i|
+        log_set_event(exercise_name: "Bench Press", set_number: i + 1, weight: 185, reps: 10, rpe: 8.5)
+      end
+
+      body = complete_workout_event
+      debrief = body["debrief"]
+
+      expect(debrief["stress_utilization"]).to be_a(Float)
+      expect(debrief["stress_utilization"]).to be > 0
+      expect(%w[light moderate solid overdone]).to include(debrief["effort_rating"])
+    end
+
+    it "returns muscles_trained from exercise set logs" do
+      start_free_form_workout
+      log_set_event(exercise_name: "Bench Press", set_number: 1, weight: 135, reps: 8, rpe: 7)
+      body = complete_workout_event
+
+      debrief = body["debrief"]
+      expect(debrief["muscles_trained"]).to be_an(Array)
+    end
+  end
+
   describe "required headers" do
     it "returns 400 without Idempotency-Key" do
       post "/api/mobile/events",

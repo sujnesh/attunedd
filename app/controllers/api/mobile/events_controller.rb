@@ -59,6 +59,7 @@ module Api
               override_count: result[:override_count],
               sync_version: locked_user.sync_version
             }
+            response[:debrief] = result[:debrief] if result[:debrief]
 
             locked_user.mobile_events.create!(
               event_id: event_id,

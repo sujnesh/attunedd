@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_02_28_130555) do
+ActiveRecord::Schema[8.1].define(version: 2026_02_28_170313) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -190,6 +190,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_28_130555) do
   create_table "workout_logs", force: :cascade do |t|
     t.float "actual_stress", default: 0.0
     t.float "allowed_stress"
+    t.string "band_before_completion"
     t.float "capacity_score"
     t.string "coaching_mode"
     t.datetime "completed_at"
@@ -208,6 +209,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_28_130555) do
     t.integer "projected_adaptation_score"
     t.jsonb "raw_metrics", default: {}
     t.string "risk_band"
+    t.integer "score_before_completion"
     t.integer "session_override_count", default: 0, null: false
     t.datetime "started_at", null: false
     t.integer "status", default: 0, null: false
