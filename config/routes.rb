@@ -19,6 +19,9 @@ Rails.application.routes.draw do
     # Plans
     get "plans/current", to: "plans#current"
 
+    # Workout history
+    resources :workout_logs, only: [:index, :show]
+
     # Coaching
     get "coaching/today", to: "coaching#today"
     get "coaching/projections", to: "coaching#projections"
