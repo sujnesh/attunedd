@@ -159,6 +159,64 @@ RSpec.describe "Api::Auth", type: :request do
     end
   end
 
+  describe "POST /api/auth/forgot_password" do
+    it "returns success even for unknown email" do
+      post "/api/auth/forgot_password",
+        params: { email: "nonexistent@example.com" }.to_json,
+        headers: { "Content-Type" => "application/json" }
+
+      expect(response).to have_http_status(:ok)
+      expect(JSON.parse(response.body)["status"]).to eq("reset_email_sent")
+    end
+
+    it "generates reset token for known email" do
+      user = create(:user, email: "test@example.com")
+
+      post "/api/auth/forgot_password",
+        params: { email: "test@example.com" }.to_json,
+        headers: { "Content-Type" => "application/json" }
+
+      expect(response).to have_http_status(:ok)
+      user.reload
+      expect(user.reset_password_token).to be_present
+    end
+  end
+
+  describe "POST /api/auth/reset_password" do
+    it "resets password and returns new token" do
+      user = create(:user)
+      raw_token = user.send(:set_reset_password_token)
+
+      post "/api/auth/reset_password",
+        params: { token: raw_token, password: "NewPass1!", password_confirmation: "NewPass1!" }.to_json,
+        headers: { "Content-Type" => "application/json" }
+
+      expect(response).to have_http_status(:ok)
+      body = JSON.parse(response.body)
+      expect(body["api_token"]).to be_present
+      expect(body["token_expires_at"]).to be_present
+    end
+
+    it "returns 422 for invalid reset token" do
+      post "/api/auth/reset_password",
+        params: { token: "badtoken", password: "NewPass1!", password_confirmation: "NewPass1!" }.to_json,
+        headers: { "Content-Type" => "application/json" }
+
+      expect(response).to have_http_status(:unprocessable_content)
+    end
+
+    it "returns 422 for weak password" do
+      user = create(:user)
+      raw_token = user.send(:set_reset_password_token)
+
+      post "/api/auth/reset_password",
+        params: { token: raw_token, password: "weak", password_confirmation: "weak" }.to_json,
+        headers: { "Content-Type" => "application/json" }
+
+      expect(response).to have_http_status(:unprocessable_content)
+    end
+  end
+
   describe "token expiry" do
     let(:user) { create(:user) }
 

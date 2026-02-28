@@ -5,6 +5,8 @@ Rails.application.routes.draw do
     post "auth/register", to: "auth#register"
     post "auth/login", to: "auth#login"
     post "auth/refresh", to: "auth#refresh"
+    post "auth/forgot_password", to: "auth#forgot_password"
+    post "auth/reset_password", to: "auth#reset_password"
     delete "auth/logout", to: "auth#logout"
     post "mobile/events", to: "mobile/events#create"
     post "interpret_input", to: "input_interpretation#create"
