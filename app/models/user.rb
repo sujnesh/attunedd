@@ -2,6 +2,8 @@ class User < ApplicationRecord
   devise :database_authenticatable, :registerable,
          :recoverable, :rememberable, :validatable
 
+  has_secure_token :api_token
+
   enum :training_mode, { clean_slate: 0, import_recent_workouts: 1, import_existing_plan: 2, guidance_mode: 3 }
 
   has_one :workout_preference, dependent: :destroy
