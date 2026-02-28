@@ -17,6 +17,8 @@ RSpec.describe CoachPolicyEngine do
         expect(result.risk_band).to eq(:optimal)
         expect(result.reasons).to be_empty
         expect(result.override_required).to be false
+        expect(result.penalties).to be_empty
+        expect(result.raw_metrics).to include(:capacity_score, :rolling_strain_ratio)
       end
     end
 
@@ -27,6 +29,10 @@ RSpec.describe CoachPolicyEngine do
         expect(result.projected_adaptation_score).to eq(92)
         expect(result.risk_band).to eq(:optimal)
         expect(result.reasons).to include(match(/Capacity at 82%/))
+        expect(result.penalties.size).to eq(1)
+        expect(result.penalties.first).to have_attributes(
+          category: "systemic_fatigue", points: 8, metric_key: "reduced_capacity"
+        )
       end
 
       it "applies -15 penalty when capacity < 0.75" do
@@ -35,6 +41,10 @@ RSpec.describe CoachPolicyEngine do
         expect(result.projected_adaptation_score).to eq(85)
         expect(result.risk_band).to eq(:optimal)
         expect(result.reasons).to include(match(/Capacity at 70%.*very low/))
+        expect(result.penalties.size).to eq(1)
+        expect(result.penalties.first).to have_attributes(
+          category: "systemic_fatigue", points: 15, metric_key: "low_capacity"
+        )
       end
 
       it "forces high_risk caps when capacity < 0.75 even if score is suboptimal band" do
@@ -57,6 +67,9 @@ RSpec.describe CoachPolicyEngine do
 
         expect(result.projected_adaptation_score).to eq(90)
         expect(result.reasons).to include(match(/Chest trained within 48h/))
+        expect(result.penalties).to include(
+          have_attributes(category: "recovery_window", points: 10, metric_key: "recently_trained_muscle")
+        )
       end
     end
 
@@ -71,6 +84,9 @@ RSpec.describe CoachPolicyEngine do
 
         expect(result.projected_adaptation_score).to eq(88)
         expect(result.reasons).to include("Heavy compound lift within 48h")
+        expect(result.penalties).to include(
+          have_attributes(category: "recovery_window", points: 12, metric_key: "heavy_neural_48h")
+        )
       end
     end
 
@@ -80,6 +96,9 @@ RSpec.describe CoachPolicyEngine do
 
         expect(result.projected_adaptation_score).to eq(92)
         expect(result.reasons).to include("Fatigue detected during session")
+        expect(result.penalties).to include(
+          have_attributes(category: "systemic_fatigue", points: 8, metric_key: "session_fatigue")
+        )
       end
     end
 
@@ -103,6 +122,9 @@ RSpec.describe CoachPolicyEngine do
 
         expect(result.projected_adaptation_score).to eq(92)
         expect(result.reasons).to include(match(/Weekly stress.*elevated/))
+        expect(result.penalties).to include(
+          have_attributes(category: "load_management", points: 8, metric_key: "stress_ratio_elevated")
+        )
       end
 
       it "applies -15 penalty when stress > 1.25x baseline" do
@@ -115,6 +137,9 @@ RSpec.describe CoachPolicyEngine do
 
         expect(result.projected_adaptation_score).to eq(85)
         expect(result.reasons).to include(match(/Weekly stress.*high/))
+        expect(result.penalties).to include(
+          have_attributes(category: "load_management", points: 15, metric_key: "stress_ratio_high")
+        )
       end
     end
 
@@ -134,6 +159,9 @@ RSpec.describe CoachPolicyEngine do
         result = subject.evaluate(intended_muscles: ["chest"])
 
         expect(result.reasons).to include(match(/Chest already at 120%/))
+        expect(result.penalties).to include(
+          have_attributes(category: "stimulus_balance", points: 8, metric_key: "overtrained_muscle")
+        )
       end
     end
 
@@ -143,8 +171,11 @@ RSpec.describe CoachPolicyEngine do
         # Evaluate with intended muscles that don't cover any deficit muscles
         result = subject.evaluate(intended_muscles: ["calves"])
 
-        deficit_reason = result.reasons.find { |r| r.include?(">50% deficit") }
-        if deficit_reason
+        deficit_penalty = result.penalties.find { |p| p.metric_key == "deficit_avoidance" }
+        if deficit_penalty
+          expect(deficit_penalty).to have_attributes(
+            category: "stimulus_balance", points: 6
+          )
           expect(result.projected_adaptation_score).to be <= 94
         end
       end
@@ -162,6 +193,9 @@ RSpec.describe CoachPolicyEngine do
 
         expect(result.projected_adaptation_score).to eq(94)
         expect(result.reasons).to include(match(/2 rest overrides in 7 days/))
+        expect(result.penalties).to include(
+          have_attributes(category: "override_behavior", points: 6, metric_key: "overrides_7d")
+        )
       end
 
       it "applies -10 penalty when 3 overrides in 14 days" do
@@ -175,6 +209,9 @@ RSpec.describe CoachPolicyEngine do
 
         expect(result.projected_adaptation_score).to eq(90)
         expect(result.reasons).to include(match(/3 rest overrides in 14 days/))
+        expect(result.penalties).to include(
+          have_attributes(category: "override_behavior", points: 10, metric_key: "overrides_14d")
+        )
       end
     end
 
@@ -188,6 +225,7 @@ RSpec.describe CoachPolicyEngine do
 
         expect(result.projected_adaptation_score).to be_between(0, 100)
         expect(result.reasons.length).to be >= 2
+        expect(result.penalties.length).to be >= 2
       end
     end
 
@@ -217,6 +255,77 @@ RSpec.describe CoachPolicyEngine do
         expect(result.suggested_caps[:max_rpe]).to eq(7)
         expect(result.suggested_caps[:block_heavy_neural]).to be true
         expect(result.suggested_caps[:max_allowed_stress_pct]).to eq(60)
+      end
+    end
+
+    context "invariants" do
+      it "score equals 100 minus sum of penalty points (when score > 0)" do
+        result = subject.evaluate(capacity_score: 0.82, fatigue_state: true)
+
+        total_deducted = result.penalties.sum(&:points)
+        expected_score = [100 - total_deducted, 0].max
+        expect(result.projected_adaptation_score).to eq(expected_score)
+      end
+
+      it "reasons are derived from penalties in order" do
+        result = subject.evaluate(capacity_score: 0.82, fatigue_state: true)
+
+        expect(result.reasons).to eq(result.penalties.map(&:reason))
+      end
+
+      it "raw_metrics contains all expected keys" do
+        result = subject.evaluate
+
+        expected_keys = %i[
+          capacity_score rolling_strain_ratio recently_trained_muscles
+          heavy_neural_48h overrides_7d overrides_14d
+          overtrained_muscles deficit_muscles
+        ]
+        expected_keys.each do |key|
+          expect(result.raw_metrics).to have_key(key)
+        end
+      end
+
+      it "all penalty categories are valid" do
+        # Stack as many penalties as possible
+        ps = create(:planned_session, plan: plan)
+        wl = create(:workout_log, :completed, user: user, planned_session: ps, completed_at: 1.day.ago)
+        create(:exercise_set_log, workout_log: wl, muscle_group: "chest", exercise_name: "Bench Press", set_number: 1)
+
+        result = subject.evaluate(
+          intended_muscles: ["chest"],
+          capacity_score: 0.70,
+          fatigue_state: true
+        )
+
+        result.penalties.each do |penalty|
+          expect(CoachPolicyEngine::VALID_CATEGORIES).to include(penalty.category)
+        end
+      end
+
+      it "all penalty metric_keys are valid" do
+        result = subject.evaluate(capacity_score: 0.70, fatigue_state: true)
+
+        result.penalties.each do |penalty|
+          expect(CoachPolicyEngine::VALID_METRIC_KEYS).to include(penalty.metric_key)
+        end
+      end
+
+      it "zero penalties yield score 100 and empty reasons" do
+        result = subject.evaluate
+
+        expect(result.penalties).to be_empty
+        expect(result.projected_adaptation_score).to eq(100)
+        expect(result.reasons).to be_empty
+      end
+
+      it "stacked penalties produce correct sum" do
+        # capacity < 0.75 (-15) + fatigue (-8) = -23
+        result = subject.evaluate(capacity_score: 0.70, fatigue_state: true)
+
+        total = result.penalties.sum(&:points)
+        expect(total).to eq(23)
+        expect(result.projected_adaptation_score).to eq(77)
       end
     end
   end
