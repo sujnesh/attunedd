@@ -46,6 +46,12 @@ Rails.application.routes.draw do
     post "interpret_input", to: "input_interpretation#create"
     resources :custom_exercises, only: [:create]
     resources :exercise_swaps, only: [:index]
+
+    # WHOOP
+    get "whoop/authorize", to: "whoop_oauth#start"
+    get "whoop/callback", to: "whoop_oauth#callback"
+    delete "whoop", to: "whoop_oauth#disconnect"
+    post "whoop/sync", to: "whoop_oauth#sync_now"
   end
 
   get "up" => "rails/health#show", as: :rails_health_check
