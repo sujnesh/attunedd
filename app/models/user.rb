@@ -4,6 +4,17 @@ class User < ApplicationRecord
 
   has_secure_token :api_token
 
+  validate :password_complexity, if: -> { password.present? }
+
+  private def password_complexity
+    return if password.length >= 8 &&
+              password.match?(/[a-z]/) &&
+              password.match?(/[A-Z]/) &&
+              password.match?(/\d/)
+
+    errors.add(:password, "must be at least 8 characters with uppercase, lowercase, and a number")
+  end
+
   enum :training_mode, { clean_slate: 0, import_recent_workouts: 1, import_existing_plan: 2, guidance_mode: 3 }
 
   has_one :workout_preference, dependent: :destroy

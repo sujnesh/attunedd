@@ -4,7 +4,7 @@ RSpec.describe "Api::Auth", type: :request do
   describe "POST /api/auth/register" do
     it "creates a user and returns api_token with has_preferences" do
       post "/api/auth/register",
-        params: { email: "new@example.com", password: "password123", password_confirmation: "password123" }.to_json,
+        params: { email: "new@example.com", password: "Password1", password_confirmation: "Password1" }.to_json,
         headers: { "Content-Type" => "application/json" }
 
       expect(response).to have_http_status(:created)
@@ -18,7 +18,7 @@ RSpec.describe "Api::Auth", type: :request do
       create(:user, email: "taken@example.com")
 
       post "/api/auth/register",
-        params: { email: "taken@example.com", password: "password123", password_confirmation: "password123" }.to_json,
+        params: { email: "taken@example.com", password: "Password1", password_confirmation: "Password1" }.to_json,
         headers: { "Content-Type" => "application/json" }
 
       expect(response).to have_http_status(:unprocessable_content)
@@ -38,7 +38,7 @@ RSpec.describe "Api::Auth", type: :request do
 
     it "returns 422 for mismatched password confirmation" do
       post "/api/auth/register",
-        params: { email: "new@example.com", password: "password123", password_confirmation: "different" }.to_json,
+        params: { email: "new@example.com", password: "Password1", password_confirmation: "different" }.to_json,
         headers: { "Content-Type" => "application/json" }
 
       expect(response).to have_http_status(:unprocessable_content)
@@ -48,11 +48,11 @@ RSpec.describe "Api::Auth", type: :request do
   end
 
   describe "POST /api/auth/login" do
-    let!(:user) { create(:user, email: "test@example.com", password: "password123") }
+    let!(:user) { create(:user, email: "test@example.com", password: "Password1") }
 
     it "returns api_token and has_preferences on valid credentials" do
       post "/api/auth/login",
-        params: { email: "test@example.com", password: "password123" }.to_json,
+        params: { email: "test@example.com", password: "Password1" }.to_json,
         headers: { "Content-Type" => "application/json" }
 
       expect(response).to have_http_status(:ok)
@@ -70,7 +70,7 @@ RSpec.describe "Api::Auth", type: :request do
       )
 
       post "/api/auth/login",
-        params: { email: "test@example.com", password: "password123" }.to_json,
+        params: { email: "test@example.com", password: "Password1" }.to_json,
         headers: { "Content-Type" => "application/json" }
 
       body = JSON.parse(response.body)
@@ -81,7 +81,7 @@ RSpec.describe "Api::Auth", type: :request do
       old_token = user.api_token
 
       post "/api/auth/login",
-        params: { email: "test@example.com", password: "password123" }.to_json,
+        params: { email: "test@example.com", password: "Password1" }.to_json,
         headers: { "Content-Type" => "application/json" }
 
       body = JSON.parse(response.body)
@@ -100,7 +100,7 @@ RSpec.describe "Api::Auth", type: :request do
 
     it "returns 401 for non-existent email" do
       post "/api/auth/login",
-        params: { email: "nobody@example.com", password: "password123" }.to_json,
+        params: { email: "nobody@example.com", password: "Password1" }.to_json,
         headers: { "Content-Type" => "application/json" }
 
       expect(response).to have_http_status(:unauthorized)
