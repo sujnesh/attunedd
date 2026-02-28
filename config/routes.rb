@@ -13,6 +13,9 @@ Rails.application.routes.draw do
     # Onboarding
     post "onboarding/preferences", to: "onboarding#create"
 
+    # Plans
+    get "plans/current", to: "plans#current"
+
     # Coaching
     get "coaching/today", to: "coaching#today"
     get "coaching/projections", to: "coaching#projections"
