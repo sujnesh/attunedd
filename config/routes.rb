@@ -10,6 +10,9 @@ Rails.application.routes.draw do
     resources :custom_exercises, only: [:create]
     resources :exercise_swaps, only: [:index]
 
+    # Coaching
+    get "coaching/today", to: "coaching#today"
+
     # WHOOP
     get "whoop/authorize", to: "whoop_oauth#start"
     get "whoop/callback", to: "whoop_oauth#callback"

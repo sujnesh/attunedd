@@ -36,7 +36,9 @@ module Mobile
       workout_log = if mode == "planned"
         planned_session = find_planned_session(@payload[:planned_session_id])
         service = SessionControllerService.new(@user, planned_session)
-        service.start_workout
+        wl = service.start_workout
+        ensure_policy!(wl)
+        wl
       else
         FreeFormSessionService.new(@user).start_workout
       end
@@ -128,6 +130,7 @@ module Mobile
 
       service = SessionControllerService.new(@user, planned_session)
       workout_log = service.start_workout_with_override
+      ensure_policy!(workout_log)
       workout_log.update!(
         mobile_local_id: mobile_local_id,
         override_reason: override_reason
@@ -160,6 +163,31 @@ module Mobile
       @user.workout_logs.find(result[:authoritative_workout][:workout_log_id])
     end
 
+    # Ensures policy data exists on the workout_log.
+    # FreeFormSessionService does this automatically; SessionControllerService does not.
+    def ensure_policy!(workout_log)
+      return if workout_log.policy_penalties.present?
+
+      engine = CoachPolicyEngine.new(@user)
+      capacity = workout_log.capacity_score || 1.0
+      session_json = workout_log.planned_session&.session_json
+
+      policy = engine.evaluate(
+        intended_muscles: CoachPolicyEngine.intended_muscles_from_session(session_json),
+        capacity_score: capacity,
+        session_has_heavy_neural: CoachPolicyEngine.session_has_heavy_neural?(session_json)
+      )
+
+      workout_log.update!(
+        projected_adaptation_score: policy.projected_adaptation_score,
+        risk_band: policy.risk_band.to_s,
+        policy_reasons: policy.reasons,
+        policy_caps: policy.suggested_caps,
+        policy_penalties: policy.penalties.map(&:to_h),
+        raw_metrics: policy.raw_metrics
+      )
+    end
+
     def log_planned_set(workout_log)
       service = SessionControllerService.new(@user, workout_log.planned_session)
       service.log_set(
@@ -175,6 +203,8 @@ module Mobile
 
     def build_response(workout_log)
       snapshot = WorkoutSnapshotSerializer.call(workout_log)
+      coaching = build_coaching(workout_log)
+
       {
         authoritative_state: {
           workout_log: {
@@ -201,9 +231,41 @@ module Mobile
             policy_reasons: workout_log.policy_reasons || [],
             penalties: workout_log.policy_penalties,
             raw_metrics: workout_log.raw_metrics
-          }
+          },
+          coaching: coaching
         },
         override_count: workout_log.session_override_count
+      }
+    end
+
+    def build_coaching(workout_log)
+      penalties = workout_log.policy_penalties || []
+      raw_metrics = workout_log.raw_metrics || {}
+      risk_band = workout_log.risk_band&.to_sym || :optimal
+      capacity = workout_log.capacity_score || 1.0
+      mode = workout_log.coaching_mode || "maintain"
+
+      compliance = begin
+        ComplianceTracker.new(@user).breakdown
+      rescue
+        []
+      end
+
+      result = CoachingLineEngine.call(
+        penalties: penalties,
+        raw_metrics: raw_metrics,
+        capacity_score: capacity,
+        risk_band: risk_band,
+        coaching_mode: mode,
+        compliance_breakdown: compliance
+      )
+
+      {
+        headline: result.headline,
+        tone: result.tone.to_s,
+        primary_factor: result.primary_factor,
+        nudges: result.nudges,
+        positive_notes: result.positive_notes
       }
     end
   end

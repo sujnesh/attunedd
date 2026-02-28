@@ -57,6 +57,10 @@ RSpec.describe "Api::Mobile::Events", type: :request do
       expect(body["authoritative_state"]["policy_snapshot"]).to be_present
       expect(body["authoritative_state"]["policy_snapshot"]).to have_key("penalties")
       expect(body["authoritative_state"]["policy_snapshot"]).to have_key("raw_metrics")
+      expect(body["authoritative_state"]["coaching"]).to be_present
+      expect(body["authoritative_state"]["coaching"]).to have_key("headline")
+      expect(body["authoritative_state"]["coaching"]).to have_key("tone")
+      expect(body["authoritative_state"]["coaching"]).to have_key("nudges")
       expect(body["sync_version"]).to eq(1)
     end
   end
