@@ -11,8 +11,6 @@ class WorkoutLog < ApplicationRecord
   scope :recent, -> { order(started_at: :desc) }
   scope :completed_in_range, ->(range) { completed.where(completed_at: range) }
 
-  after_commit :bust_coach_decision_cache
-
   def cumulative_stress
     exercise_set_logs.sum(:stress_units)
   end
@@ -29,9 +27,4 @@ class WorkoutLog < ApplicationRecord
     !StressCalculator.cardio_type?(planned_session.session_type)
   end
 
-  private
-
-  def bust_coach_decision_cache
-    CoachDecisionPresenter.bust_cache(user)
-  end
 end
