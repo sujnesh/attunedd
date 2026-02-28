@@ -26,5 +26,10 @@ module Api
         render json: { error: "Invalid email or password" }, status: :unauthorized
       end
     end
+
+    def logout
+      current_user.update!(api_token: nil)
+      render json: { status: "logged_out" }
+    end
   end
 end

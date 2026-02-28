@@ -4,6 +4,7 @@ Rails.application.routes.draw do
   namespace :api do
     post "auth/register", to: "auth#register"
     post "auth/login", to: "auth#login"
+    delete "auth/logout", to: "auth#logout"
     post "mobile/events", to: "mobile/events#create"
     post "interpret_input", to: "input_interpretation#create"
     resources :custom_exercises, only: [:create]
