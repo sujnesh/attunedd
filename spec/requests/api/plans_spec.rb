@@ -105,10 +105,29 @@ RSpec.describe "Api::Plans", type: :request do
         expect(today_entry["workout_status"]).to eq("completed")
       end
 
-      it "creates planned sessions on demand via SessionResolver" do
+      it "does not create planned session records (read-only)" do
         expect {
           get "/api/plans/current", headers: headers
-        }.to change(PlannedSession, :count).by(7)
+        }.not_to change(PlannedSession, :count)
+      end
+
+      it "returns session_id when a planned session already exists" do
+        session = SessionResolver.new(plan).resolve(Date.current)
+
+        get "/api/plans/current", headers: headers
+
+        body = JSON.parse(response.body)
+        today_entry = body["week"].find { |d| d["today"] }
+        expect(today_entry["session_id"]).to eq(session.id)
+      end
+
+      it "returns null session_id for unmaterialized days" do
+        get "/api/plans/current", headers: headers
+
+        body = JSON.parse(response.body)
+        body["week"].each do |day|
+          expect(day["session_id"]).to be_nil
+        end
       end
     end
   end

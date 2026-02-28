@@ -12,6 +12,11 @@ class SessionResolver
     end
   end
 
+  # Returns existing PlannedSession or a read-only template hash (no DB write)
+  def peek(date)
+    @plan.planned_sessions.find_by(date: date) || template_for(date)
+  end
+
   # Returns the day index (0=Monday, 6=Sunday) for a given date
   def day_index(date)
     # Ruby: 0=Sunday..6=Saturday → convert to 0=Monday..6=Sunday

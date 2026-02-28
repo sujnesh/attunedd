@@ -14,8 +14,8 @@ module Api
       week_dates = (0..6).map { |i| week_start + i.days }
 
       week = week_dates.map do |date|
-        session = resolver.resolve(date)
-        serialize_day(session, date)
+        day_data = resolver.peek(date)
+        serialize_day(day_data, date)
       end
 
       render json: {
@@ -36,18 +36,32 @@ module Api
       }
     end
 
-    def serialize_day(session, date)
-      log = session.completed_workout_log || session.active_workout_log
-
-      {
-        date: date.iso8601,
-        session_id: session.id,
-        session_type: session.session_type,
-        rest_day: session.rest_day?,
-        blocks: session.rest_day? ? [] : session.session_json["blocks"],
-        workout_status: log&.status,
-        today: date == Date.current
-      }
+    def serialize_day(day_data, date)
+      if day_data.is_a?(PlannedSession)
+        log = day_data.completed_workout_log || day_data.active_workout_log
+        {
+          date: date.iso8601,
+          session_id: day_data.id,
+          session_type: day_data.session_type,
+          rest_day: day_data.rest_day?,
+          blocks: day_data.rest_day? ? [] : day_data.session_json["blocks"],
+          workout_status: log&.status,
+          today: date == Date.current
+        }
+      else
+        # Raw template hash from plan_json (no PlannedSession record yet)
+        session_type = day_data["session_type"]
+        rest = session_type == "rest"
+        {
+          date: date.iso8601,
+          session_id: nil,
+          session_type: session_type,
+          rest_day: rest,
+          blocks: rest ? [] : day_data["blocks"],
+          workout_status: nil,
+          today: date == Date.current
+        }
+      end
     end
   end
 end
