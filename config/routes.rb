@@ -39,5 +39,10 @@ Rails.application.routes.draw do
 
   post "/mobile/events", to: "mobile/events#create"
 
+  namespace :api do
+    post "auth/register", to: "auth#register"
+    post "auth/login", to: "auth#login"
+  end
+
   get "up" => "rails/health#show", as: :rails_health_check
 end
