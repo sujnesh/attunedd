@@ -12,6 +12,7 @@ Rails.application.routes.draw do
 
     # Coaching
     get "coaching/today", to: "coaching#today"
+    get "coaching/projections", to: "coaching#projections"
 
     # WHOOP
     get "whoop/authorize", to: "whoop_oauth#start"
