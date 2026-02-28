@@ -1,20 +1,21 @@
 module Api
   class OnboardingController < BaseController
+    MATERIAL_FIELDS = %w[training_type primary_goal days_per_week equipment].freeze
+
     # POST /api/onboarding/preferences
     def create
       pref = current_user.workout_preference || current_user.build_workout_preference
+      first_time = pref.new_record?
 
       if pref.update(preference_params)
+        generate_plan = first_time || material_change?(pref)
+        plan = PlanGenerator.new(current_user.reload).generate! if generate_plan
+
         render json: {
-          preferences: {
-            training_type: pref.training_type,
-            primary_goal: pref.primary_goal,
-            experience_level: pref.experience_level,
-            days_per_week: pref.days_per_week,
-            equipment: pref.equipment,
-            session_minutes: pref.session_minutes
-          }
-        }, status: pref.previously_new_record? ? :created : :ok
+          preferences: serialize_preferences(pref),
+          plan_generated: generate_plan,
+          plan: plan ? serialize_plan(plan) : nil
+        }, status: first_time ? :created : :ok
       else
         render json: { errors: pref.errors.full_messages }, status: :unprocessable_entity
       end
@@ -31,6 +32,31 @@ module Api
         :equipment,
         :session_minutes
       )
+    end
+
+    def material_change?(pref)
+      (pref.saved_changes.keys & MATERIAL_FIELDS).any?
+    end
+
+    def serialize_preferences(pref)
+      {
+        training_type: pref.training_type,
+        primary_goal: pref.primary_goal,
+        experience_level: pref.experience_level,
+        days_per_week: pref.days_per_week,
+        equipment: pref.equipment,
+        session_minutes: pref.session_minutes
+      }
+    end
+
+    def serialize_plan(plan)
+      {
+        id: plan.id,
+        name: plan.name,
+        training_type: plan.training_type,
+        starts_on: plan.starts_on.iso8601,
+        active: plan.active
+      }
     end
   end
 end
