@@ -10,6 +10,7 @@ module Api
           id: current_user.id,
           email: current_user.email
         },
+        whoop_connected: current_user.whoop_connected?,
         preferences: pref ? {
           training_type: pref.training_type,
           primary_goal: pref.primary_goal,
