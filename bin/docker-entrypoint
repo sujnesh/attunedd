@@ -1,8 +1,11 @@
 #!/bin/bash -e
 
-# If running the rails server then create or migrate existing database
-if [ "${@: -2:1}" == "./bin/rails" ] && [ "${@: -1:1}" == "server" ]; then
-  ./bin/rails db:prepare
+# On Fly.io, db:prepare runs via release_command in fly.toml.
+# This entrypoint handles local Docker usage.
+if [ "${FLY_APP_NAME}" == "" ]; then
+  if [ "${@: -2:1}" == "./bin/rails" ] && [ "${@: -1:1}" == "server" ]; then
+    ./bin/rails db:prepare
+  fi
 fi
 
 exec "${@}"
