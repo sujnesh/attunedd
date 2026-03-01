@@ -34,6 +34,7 @@ Rails.application.routes.draw do
     get "whoop/callback", to: "whoop_oauth#callback"
     delete "whoop", to: "whoop_oauth#disconnect"
     post "whoop/sync", to: "whoop_oauth#sync_now"
+    get "whoop/recent", to: "whoop_oauth#recent"
   end
 
   get "up" => "rails/health#show", as: :rails_health_check

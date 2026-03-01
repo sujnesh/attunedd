@@ -50,5 +50,38 @@ module Api
         render json: { error: "Please connect WHOOP first" }, status: :unprocessable_entity
       end
     end
+
+    def recent
+      cycles = current_user.whoop_cycles
+        .where(start_at: 7.days.ago..)
+        .order(start_at: :desc)
+        .limit(7)
+
+      sleeps = current_user.whoop_sleeps
+        .where(start_at: 7.days.ago.., is_nap: false)
+        .order(start_at: :desc)
+        .limit(7)
+
+      render json: {
+        cycles: cycles.map { |c|
+          {
+            date: c.start_at.to_date.iso8601,
+            recovery_score: c.recovery_score,
+            hrv_rmssd: c.hrv_rmssd_ms&.round(1),
+            resting_hr: c.resting_hr,
+            strain: c.strain&.round(1)
+          }
+        },
+        sleep: sleeps.map { |s|
+          hours = s.start_at && s.end_at ? ((s.end_at - s.start_at) / 1.hour).round(1) : nil
+          {
+            date: s.start_at.to_date.iso8601,
+            performance_percentage: s.sleep_performance_pct&.round(0),
+            efficiency: s.sleep_efficiency_pct&.round(0),
+            total_sleep_hours: hours
+          }
+        }
+      }
+    end
   end
 end
