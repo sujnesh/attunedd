@@ -418,7 +418,7 @@ class PlanGenerator
   # --- Helpers ---
 
   def exercise(name, sets, rep_range, rpe_target, rest_seconds, notes: nil)
-    {
+    entry = {
       "name" => name,
       "sets" => sets,
       "rep_range" => rep_range,
@@ -426,6 +426,12 @@ class PlanGenerator
       "rest_seconds" => rest_seconds,
       "notes" => notes
     }
+
+    # Add weight suggestion from current_lifts if available
+    suggestion = starting_weight_note(name)
+    entry["notes"] = [entry["notes"], suggestion].compact.join(". ") if suggestion
+
+    entry
   end
 
   def build_session(name, session_type, exercises)
@@ -505,5 +511,48 @@ class PlanGenerator
     end
 
     session
+  end
+
+  # Map exercise names to current_lifts keys
+  LIFT_KEY_MAP = {
+    "Barbell Bench Press" => "bench",
+    "Dumbbell Bench Press" => "bench",
+    "Incline Dumbbell Press" => "bench",
+    "Barbell Back Squat" => "squat",
+    "Front Squat" => "squat",
+    "Deadlift" => "deadlift",
+    "Romanian Deadlift" => "deadlift"
+  }.freeze
+
+  # Working weight as percentage of 1RM by rep range
+  WORKING_PCT = {
+    "5-6" => 0.80,
+    "6-8" => 0.75,
+    "8-10" => 0.70,
+    "10-12" => 0.65
+  }.freeze
+
+  def starting_weight_note(name)
+    return nil if @prefs.experience_level == "beginner"
+
+    lifts = @prefs.current_lifts
+    return nil if lifts.blank?
+
+    lift_key = LIFT_KEY_MAP[name]
+    return nil unless lift_key
+
+    max_value = lifts[lift_key]
+    return nil unless max_value.is_a?(Numeric) && max_value.positive?
+
+    unit = lifts["unit"] || "kg"
+    pct = WORKING_PCT.values.first # default ~75%
+    suggested = (max_value * pct).round
+
+    # Use reduced percentage for derivative movements
+    if name.include?("Romanian") || name.include?("Front") || name.include?("Incline") || name.include?("Dumbbell")
+      suggested = (max_value * 0.55).round
+    end
+
+    "Start around #{suggested}#{unit}"
   end
 end

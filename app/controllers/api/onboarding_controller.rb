@@ -30,7 +30,9 @@ module Api
         :experience_level,
         :days_per_week,
         :equipment,
-        :session_minutes
+        :session_minutes,
+        :training_history,
+        current_lifts: %i[bench squat deadlift unit]
       )
     end
 
