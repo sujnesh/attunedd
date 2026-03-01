@@ -1,16 +1,29 @@
 module Api
   class WhoopOauthController < BaseController
+    skip_before_action :authenticate!, only: [:callback]
+
     def start
       oauth = Whoop::OAuthService.new
       state = SecureRandom.hex(24)
+      # Store state with user ID so callback can find the user
+      Rails.cache.write("whoop_oauth_#{state}", current_user.id, expires_in: 10.minutes)
       render json: { authorize_url: oauth.authorize_url(state: state), state: state }
     end
 
     def callback
       if params[:error].present?
-        render json: { error: "WHOOP authorization denied" }, status: :unprocessable_entity
+        redirect_to "attunedd://whoop/callback?error=denied", allow_other_host: true
         return
       end
+
+      user_id = Rails.cache.read("whoop_oauth_#{params[:state]}")
+      unless user_id
+        redirect_to "attunedd://whoop/callback?error=invalid_state", allow_other_host: true
+        return
+      end
+
+      user = User.find(user_id)
+      Rails.cache.delete("whoop_oauth_#{params[:state]}")
 
       oauth = Whoop::OAuthService.new
       tokens = oauth.exchange_code(code: params[:code])
@@ -18,7 +31,7 @@ module Api
       client = Whoop::ApiClient.new(access_token: tokens[:access_token])
       profile = client.profile
 
-      connection = current_user.whoop_connection || current_user.build_whoop_connection
+      connection = user.whoop_connection || user.build_whoop_connection
       connection.assign_attributes(
         whoop_user_id: profile[:user_id],
         access_token: tokens[:access_token],
@@ -29,11 +42,11 @@ module Api
       )
       connection.save!
 
-      WhoopSyncJob.perform_later(current_user.id)
+      WhoopSyncJob.perform_later(user.id)
 
-      render json: { status: "connected", whoop_user_id: profile[:user_id] }
+      redirect_to "attunedd://whoop/callback?status=connected", allow_other_host: true
     rescue Faraday::Error => e
-      render json: { error: "Failed to connect WHOOP: #{e.message}" }, status: :unprocessable_entity
+      redirect_to "attunedd://whoop/callback?error=#{CGI.escape(e.message)}", allow_other_host: true
     end
 
     def disconnect
