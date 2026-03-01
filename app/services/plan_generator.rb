@@ -2,6 +2,8 @@ class PlanGenerator
   def initialize(user)
     @user = user
     @prefs = user.workout_preference
+    @age = user.age
+    @weight_kg = user.weight_kg
   end
 
   def generate!
@@ -418,13 +420,33 @@ class PlanGenerator
   # --- Helpers ---
 
   def exercise(name, sets, rep_range, rpe_target, rest_seconds, notes: nil)
+    # Age-based adjustments
+    adjusted_sets = sets
+    adjusted_rpe = rpe_target
+    adjusted_rest = rest_seconds
+    adjusted_notes = notes
+
+    if @age.present?
+      if @age > 50
+        # Lower volume, longer rest, capped RPE
+        adjusted_sets = [sets - 1, 2].max
+        adjusted_rpe = [rpe_target, 7].min
+        adjusted_rest = (rest_seconds * 1.5).to_i
+        adjusted_notes = [adjusted_notes, "Extended rest for recovery"].compact.join(". ")
+      elsif @age < 20
+        # Conservative loading, emphasis on form, capped RPE
+        adjusted_rpe = [rpe_target, 7].min
+        adjusted_notes = [adjusted_notes, "Focus on form"].compact.join(". ")
+      end
+    end
+
     entry = {
       "name" => name,
-      "sets" => sets,
+      "sets" => adjusted_sets,
       "rep_range" => rep_range,
-      "rpe_target" => rpe_target,
-      "rest_seconds" => rest_seconds,
-      "notes" => notes
+      "rpe_target" => adjusted_rpe,
+      "rest_seconds" => adjusted_rest,
+      "notes" => adjusted_notes
     }
 
     # Add weight suggestion from current_lifts if available

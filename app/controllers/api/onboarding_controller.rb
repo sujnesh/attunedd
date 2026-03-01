@@ -7,6 +7,11 @@ module Api
       pref = current_user.workout_preference || current_user.build_workout_preference
       first_time = pref.new_record?
 
+      # Update demographics on user if provided
+      if params[:demographics].present?
+        current_user.update(demographics_params)
+      end
+
       if pref.update(preference_params)
         generate_plan = first_time || material_change?(pref)
         plan = PlanGenerator.new(current_user.reload).generate! if generate_plan
@@ -34,6 +39,10 @@ module Api
         :training_history,
         current_lifts: %i[bench squat deadlift unit]
       )
+    end
+
+    def demographics_params
+      params.require(:demographics).permit(:age, :gender, :height_cm, :weight_kg)
     end
 
     def material_change?(pref)

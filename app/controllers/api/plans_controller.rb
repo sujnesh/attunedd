@@ -16,9 +16,16 @@ module Api
       # Generate rationale for today
       today_rationale = nil
       if Date.current >= week_start && Date.current <= week_start + 6.days
-        engine = RecommendationEngine.new(current_user)
-        result = engine.recommend
-        today_rationale = result.session_rationale
+        today_data = resolver.peek(Date.current)
+        is_rest = today_data.is_a?(PlannedSession) ? today_data.rest_day? : today_data["session_type"] == "rest"
+
+        if is_rest
+          today_rationale = "Rest day. Recovery is when your body adapts and gets stronger."
+        else
+          engine = RecommendationEngine.new(current_user)
+          result = engine.recommend
+          today_rationale = result.session_rationale
+        end
       end
 
       week = week_dates.map do |date|
