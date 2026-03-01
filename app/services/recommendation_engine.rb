@@ -1,5 +1,5 @@
 class RecommendationEngine
-  Result = Data.define(:session_type, :session_json, :coaching_mode, :rest_reason, :compliance_ratio)
+  Result = Data.define(:session_type, :session_json, :coaching_mode, :rest_reason, :compliance_ratio, :session_rationale)
 
   REST_TEMPLATES = {
     "full_rest" => {
@@ -52,13 +52,15 @@ class RecommendationEngine
 
     session_json = build_training_session(capacity, mode)
     session_type = infer_session_type(session_json)
+    rationale = build_session_rationale(session_json, mode, capacity)
 
     Result.new(
       session_type: session_type,
       session_json: session_json,
       coaching_mode: mode,
       rest_reason: nil,
-      compliance_ratio: compliance
+      compliance_ratio: compliance,
+      session_rationale: rationale
     )
   end
 
@@ -88,7 +90,8 @@ class RecommendationEngine
       session_json: session_json,
       coaching_mode: "fatigue_management",
       rest_reason: nil,
-      compliance_ratio: compliance_tracker.compliance_ratio
+      compliance_ratio: compliance_tracker.compliance_ratio,
+      session_rationale: "Reduced-volume session. You asked to override rest, so we've removed heavy compound movements and lowered the intensity."
     )
   end
 
@@ -323,6 +326,50 @@ class RecommendationEngine
     )
   end
 
+  # --- Session Rationale ---
+
+  def build_session_rationale(session_json, mode, capacity)
+    exercises = session_json.dig("blocks")&.flat_map { |b| b["exercises"] || [] } || []
+    muscles = exercises.filter_map { |ex| ExerciseCatalog.lookup(ex["name"])&.primary_muscle }.uniq
+
+    deficits = compute_muscle_deficits
+    deficit_muscles = deficits.select { |_, v| v > 0 }.sort_by { |_, v| -v }.map(&:first)
+    recently = recently_trained_muscles
+
+    parts = []
+
+    # Session type context
+    session_type = infer_session_type(session_json)
+    type_label = session_type.gsub("_", " ").capitalize
+    parts << "#{type_label} today."
+
+    # Deficit-driven reasoning
+    targeted_deficits = (muscles & deficit_muscles).first(3)
+    if targeted_deficits.any?
+      names = targeted_deficits.map { |m| m.gsub("_", " ") }.join(" and ")
+      parts << "Your #{names} #{targeted_deficits.size == 1 ? 'needs' : 'need'} volume this week."
+    end
+
+    # Recovery awareness
+    if recently.any?
+      rested = muscles.reject { |m| recently.include?(m) }
+      if rested.any? && rested.size <= 3
+        names = rested.first(2).map { |m| m.gsub("_", " ") }.join(" and ")
+        parts << "#{names.capitalize} #{rested.size == 1 ? 'is' : 'are'} well-recovered."
+      end
+    end
+
+    # Coaching mode context
+    case mode
+    when "push"
+      parts << "You're well-recovered — push hard today."
+    when "fatigue_management"
+      parts << "Volume and intensity are reduced to manage fatigue."
+    end
+
+    parts.join(" ")
+  end
+
   # --- Session Type Inference ---
 
   def infer_session_type(session_json)
@@ -396,12 +443,21 @@ class RecommendationEngine
       end
     end
 
+    rationale = case template["session_type"]
+    when "zone2_run" then "Easy run today. Aerobic base building at conversational pace."
+    when "intervals" then "Interval session. High-intensity work to improve speed and VO2 max."
+    when "tempo" then "Tempo run. Building your lactate threshold at comfortably hard pace."
+    when "long_run" then "Long run today. Focus on time on feet at an easy, steady pace."
+    else "Running session. Stay in the prescribed heart rate zones."
+    end
+
     Result.new(
       session_type: template["session_type"],
       session_json: template,
       coaching_mode: mode,
       rest_reason: nil,
-      compliance_ratio: 0.0
+      compliance_ratio: 0.0,
+      session_rationale: rationale
     )
   end
 
@@ -420,12 +476,20 @@ class RecommendationEngine
   end
 
   def rest_result(type, reason, coaching_mode: "maintain", compliance_ratio: 0.0)
+    rationale = case type
+    when "full_rest" then "Rest day. #{reason}. Recovery is when your body adapts and gets stronger."
+    when "active_recovery" then "Active recovery today. #{reason}. Light movement helps flush fatigue."
+    when "mobility_session" then "Mobility session. #{reason}. Keeping you moving and injury-free."
+    else "Rest day. #{reason}."
+    end
+
     Result.new(
       session_type: type,
       session_json: REST_TEMPLATES[type] || REST_TEMPLATES["full_rest"],
       coaching_mode: coaching_mode,
       rest_reason: reason,
-      compliance_ratio: compliance_ratio
+      compliance_ratio: compliance_ratio,
+      session_rationale: rationale
     )
   end
 end

@@ -13,9 +13,18 @@ module Api
       week_start = Date.current.beginning_of_week(:monday)
       week_dates = (0..6).map { |i| week_start + i.days }
 
+      # Generate rationale for today
+      today_rationale = nil
+      if Date.current >= week_start && Date.current <= week_start + 6.days
+        engine = RecommendationEngine.new(current_user)
+        result = engine.recommend
+        today_rationale = result.session_rationale
+      end
+
       week = week_dates.map do |date|
         day_data = resolver.peek(date)
-        serialize_day(day_data, date)
+        is_today = date == Date.current
+        serialize_day(day_data, date, rationale: is_today ? today_rationale : nil)
       end
 
       render json: {
@@ -36,20 +45,21 @@ module Api
       }
     end
 
-    def serialize_day(day_data, date)
+    def serialize_day(day_data, date, rationale: nil)
       if day_data.is_a?(PlannedSession)
         log = day_data.completed_workout_log || day_data.active_workout_log
+        blocks = day_data.rest_day? ? [] : enrich_blocks(day_data.session_json["blocks"])
         {
           date: date.iso8601,
           session_id: day_data.id,
           session_type: day_data.session_type,
           rest_day: day_data.rest_day?,
-          blocks: day_data.rest_day? ? [] : day_data.session_json["blocks"],
+          blocks: blocks,
           workout_status: log&.status,
-          today: date == Date.current
+          today: date == Date.current,
+          rationale: rationale
         }
       else
-        # Raw template hash from plan_json (no PlannedSession record yet)
         session_type = day_data["session_type"]
         rest = session_type == "rest"
         {
@@ -57,10 +67,28 @@ module Api
           session_id: nil,
           session_type: session_type,
           rest_day: rest,
-          blocks: rest ? [] : day_data["blocks"],
+          blocks: rest ? [] : enrich_blocks(day_data["blocks"]),
           workout_status: nil,
-          today: date == Date.current
+          today: date == Date.current,
+          rationale: rationale
         }
+      end
+    end
+
+    def enrich_blocks(blocks)
+      return blocks unless blocks.is_a?(Array)
+
+      blocks.map do |block|
+        exercises = (block["exercises"] || []).map do |ex|
+          enriched = ex.dup
+          name = ex["name"]
+          if name && ex["sets"] # strength exercise, not cardio/warmup
+            enriched["description"] = ExerciseCatalog.description(name)
+            enriched["coaching_tip"] = ExerciseCatalog.coaching_tip(name)
+          end
+          enriched
+        end
+        block.merge("exercises" => exercises)
       end
     end
   end
