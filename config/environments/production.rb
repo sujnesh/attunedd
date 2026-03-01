@@ -43,12 +43,11 @@ Rails.application.configure do
   # Don't log any deprecations.
   config.active_support.report_deprecations = false
 
-  # Replace the default in-process memory cache store with a durable alternative.
-  config.cache_store = :solid_cache_store
+  # Use in-memory cache for alpha (no Solid Cache multi-db).
+  config.cache_store = :memory_store
 
-  # Replace the default in-process and non-durable queuing backend for Active Job.
-  config.active_job.queue_adapter = :solid_queue
-  config.solid_queue.connects_to = { database: { writing: :queue } }
+  # Use inline job adapter for alpha (no Solid Queue worker needed).
+  config.active_job.queue_adapter = :inline
 
   # Raise delivery errors so we catch SMTP issues immediately.
   config.action_mailer.raise_delivery_errors = true

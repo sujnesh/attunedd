@@ -1,5 +1,5 @@
 app = "attunedd"
-primary_region = "maa"
+primary_region = "bom"
 
 [build]
 
@@ -9,7 +9,7 @@ primary_region = "maa"
 [env]
   RAILS_ENV = "production"
   RAILS_LOG_TO_STDOUT = "true"
-  SOLID_QUEUE_IN_PUMA = "true"
+  # SOLID_QUEUE_IN_PUMA disabled for alpha — emails sent synchronously
   PORT = "8080"
 
 [http_service]

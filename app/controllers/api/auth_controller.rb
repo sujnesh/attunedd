@@ -42,7 +42,7 @@ module Api
       user = User.find_by(email: params[:email])
       if user
         raw_token = user.send(:set_reset_password_token)
-        PasswordResetMailer.reset_instructions(user, raw_token).deliver_later
+        PasswordResetMailer.reset_instructions(user, raw_token).deliver_now
       end
       # Always return success to avoid email enumeration
       render json: { status: "reset_email_sent" }
