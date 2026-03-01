@@ -4,6 +4,14 @@ module LLM
   class Client
     MODEL = "gpt-4o-mini"
 
+    def self.build
+      if ENV["LLM_PROVIDER"] == "hugging_face"
+        HuggingFaceClient.new
+      else
+        new
+      end
+    end
+
     def initialize(api_key: ENV.fetch("OPENAI_API_KEY", nil))
       raise ConfigurationError, "OPENAI_API_KEY is not set" if api_key.blank?
       @client = OpenAI::Client.new(access_token: api_key)

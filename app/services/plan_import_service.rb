@@ -31,7 +31,7 @@ class PlanImportService
     }
   }.freeze
 
-  def initialize(user, raw_text, llm_client: LLM::Client.new)
+  def initialize(user, raw_text, llm_client: LLM::Client.build)
     @user = user
     @raw_text = raw_text
     @llm_client = llm_client

@@ -2,6 +2,7 @@ module WorkoutParser
   class AiParser
     SYSTEM_PROMPT = <<~PROMPT
       You are a workout set parser. Extract structured data from natural language workout descriptions.
+      Output ONLY a JSON object. No markdown, no code blocks, no explanation.
 
       Rules:
       - Only extract numbers explicitly stated in the input
@@ -9,8 +10,10 @@ module WorkoutParser
       - Return the exercise name exactly as written by the user
       - If you cannot determine weight or reps, set them to null
       - RPE is optional; only include if explicitly stated
+      - "x" or "\u00d7" separates weight and reps (e.g. "80x8" = weight 80, reps 8)
+      - "@" precedes RPE (e.g. "@7" = RPE 7)
 
-      Return valid JSON matching the schema exactly.
+      JSON schema: {"exercise": string|null, "sets": [{"weight": number|null, "reps": integer|null, "rpe": number|null}], "unit": "kg"|"lb"|null}
     PROMPT
 
     RESPONSE_FORMAT = {
