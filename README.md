@@ -1,44 +1,81 @@
-# README
+# Attunedd
 
-This README would normally document whatever steps are necessary to get the
-application up and running.
+Adaptive strength training backend built with Rails. Attunedd turns workout history, readiness signals, fatigue, and training goals into practical next-session recommendations.
 
-Things you may want to cover:
+The interesting part is the recommendation engine: it replaces a fixed calendar split with deficit-driven session selection, rest authority, exercise swaps, and fatigue-aware volume changes.
 
-* Ruby version
+## What It Does
 
-* System dependencies
+- Generates training plans from onboarding and goal inputs
+- Logs workouts, sets, RPE, reps, and exercise history
+- Computes weekly muscle-group deficits from actual completed work
+- Recommends the next session using compliance, recovery, fatigue, and recent training context
+- Swaps exercises by movement pattern and available equipment
+- Ingests mobile events and health signals for sync/reconciliation flows
+- Supports AI-assisted parsing/coaching flows with deterministic fallback behavior
 
-* Configuration
+## Recommendation Engine
 
-* Database creation
+Key components:
 
-* Database initialization
+- `ExerciseCatalog` - 65-exercise metadata catalog with muscles, movement patterns, equipment, and neural load
+- `WeeklyTargets` - per-muscle weekly set targets across training type and goal combinations
+- `ComplianceTracker` - 7-day actual-vs-target set tracking by muscle group
+- `RecommendationEngine` - deficit computation, exercise selection, and coaching mode selection
+- `ExerciseSwapService` - same-pattern alternatives filtered by available equipment
 
-* How to run the test suite
+Decision flow:
 
-* Services (job queues, cache servers, search engines, etc.)
+1. Compare completed sets against weekly targets.
+2. Prioritize under-trained muscle groups.
+3. Exclude recently trained groups for recovery windows.
+4. Choose push, maintain, or fatigue-management mode from readiness/capacity.
+5. Recommend rest when recovery or compliance signals say training would be counterproductive.
 
-* Deployment instructions
+## API Areas
 
-## Adaptive Recommendation Engine
+- Auth and user profile
+- Onboarding
+- Plan generation/import
+- Workout logs and set history
+- Coaching and input interpretation
+- Exercise swaps
+- Mobile event ingestion
+- WHOOP OAuth and sync jobs
 
-State-based session selection system that replaces the fixed Mon-Sun calendar split with deficit-driven training decisions.
+## Tech Stack
 
-### Key Components
+- Ruby on Rails 8.1
+- PostgreSQL
+- Devise authentication
+- Sidekiq jobs
+- Faraday HTTP clients
+- ruby-openai integration
+- RSpec, FactoryBot, WebMock
+- Brakeman and bundler-audit security checks
+- Docker/Kamal deployment setup
 
-- **ExerciseCatalog** - 65-exercise metadata catalog covering all PlanGenerator exercises + equipment swaps. Each exercise tagged with primary/secondary muscles, movement pattern, equipment type, and neural load.
-- **WeeklyTargets** - Per-muscle weekly set targets for all 12 training_type x goal combinations.
-- **ComplianceTracker** - 7-day rolling compliance ratio (actual_sets / target_sets) with per-muscle breakdown.
-- **RecommendationEngine** - Core engine that extracts exercise pools from plan templates, computes per-muscle deficits, selects exercises targeting highest-deficit groups, and applies coaching mode adjustments.
-- **ExerciseSwapService** - Provides same-movement-pattern exercise alternatives filtered by user equipment.
+## Run Locally
 
-### How It Works
+```bash
+bundle install
+bin/rails db:setup
+bin/rails server
+```
 
-1. **Deficit computation**: Compares actual 7-day sets per muscle group against WeeklyTargets
-2. **Exercise selection**: Prioritizes exercises from plan pool targeting highest-deficit muscles, with 48h exclusion for recently trained groups
-3. **Coaching modes**: Push (capacity > 1.05), Maintain (0.85-1.05), Fatigue Management (< 0.85) — adjusts volume, exercise selection, and RPE caps
-4. **Rest authority**: Triggers rest on low capacity + declining readiness, stress spikes, all targets met, or low compliance with abandoned sessions
-5. **Override**: Users can override rest days with reduced volume (60%), no heavy neural lifts, RPE capped at 7
-6. **Fatigue detection**: Flags when 2 consecutive sets show RPE >= planned+1 AND reps < planned midpoint
-7. **Auto-tagging**: Every logged set auto-populates muscle_group and movement_pattern for deficit tracking
+Run the test suite:
+
+```bash
+bundle exec rspec
+```
+
+Run security/static checks:
+
+```bash
+bundle exec brakeman
+bundle exec bundler-audit check --update
+```
+
+## Why This Project Matters
+
+Most workout apps follow the plan even when the user misses sessions, sleeps badly, or gets stuck with unavailable equipment. Attunedd models the current state first, then chooses the next useful training action.
